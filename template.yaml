@@ -53,7 +53,7 @@ Parameters:
   VapidSubject:
     Type: String
     Default: mailto:alertas@stonksview.app
-    Description: Contacto VAPID (mailto: o URL) para Web Push.
+    Description: "Contacto VAPID (mailto: o URL) para Web Push."
 
 Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
