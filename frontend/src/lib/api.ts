@@ -151,6 +151,39 @@ export interface Insight {
   createdAt: string;
 }
 
+export interface PriceAlert {
+  id: string;
+  portfolioId: string;
+  symbol: string;
+  assetClass: string;
+  sourceName: string | null;
+  condition: "above" | "below";
+  targetPrice: string;
+  active: boolean;
+  triggeredAt: string | null;
+  createdAt: string;
+}
+
+export interface NewPriceAlert {
+  symbol: string;
+  assetClass: string;
+  condition: "above" | "below";
+  targetPrice: string;
+  sourceName?: string | null;
+}
+
+export interface PriceAlertPatch {
+  active?: boolean;
+  condition?: "above" | "below";
+  targetPrice?: string;
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export interface CsvLineError {
   line: number;
   field?: string;
@@ -234,6 +267,30 @@ export const api = {
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
   generateInsight: (portfolioId: string) =>
     request<Insight>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`, { method: "POST" }),
+  listAlerts: (portfolioId: string) =>
+    request<PriceAlert[]>(`/portfolios/${encodeURIComponent(portfolioId)}/alerts`),
+  createAlert: (portfolioId: string, alert: NewPriceAlert) =>
+    request<PriceAlert>(`/portfolios/${encodeURIComponent(portfolioId)}/alerts`, {
+      method: "POST",
+      body: JSON.stringify(alert),
+    }),
+  updateAlert: (alertId: string, patch: PriceAlertPatch) =>
+    request<PriceAlert>(`/alerts/${encodeURIComponent(alertId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteAlert: (alertId: string) =>
+    request<void>(`/alerts/${encodeURIComponent(alertId)}`, { method: "DELETE" }),
+  registerPushSubscription: (sub: PushSubscriptionInput) =>
+    request<{ id: string; endpoint: string; createdAt: string }>("/push-subscriptions", {
+      method: "POST",
+      body: JSON.stringify(sub),
+    }),
+  unregisterPushSubscription: (endpoint: string) =>
+    request<void>("/push-subscriptions", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    }),
   importHoldingsCsv: (portfolioId: string, csv: string) =>
     request<CsvImportResult>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings/import`, {
       method: "POST",

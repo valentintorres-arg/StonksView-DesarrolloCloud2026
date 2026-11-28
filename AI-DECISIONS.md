@@ -292,6 +292,21 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
   - En los tests apareció un error de tipado estricto (`TS7006`) en el mock de `createHoldings` que se corrigió tipando `NewHolding[]`.
   - Al probar la carga real editando el archivo en Excel en español, se detectó que Excel exporta columnas separadas por `;` y decimales con `,`. Se extendió el parser del backend y la vista previa del frontend para detectar el delimitador automáticamente y normalizar decimales, sumando su test unitario correspondiente.
   - Se verificaron `npm run typecheck`, 227/227 tests en verde en backend, `pnpm lint` y `pnpm build` en frontend, y la importación real contra Supabase reflejada en `/tenencias`.
+
+---
+
+## 28/11/2026 — Alertas de precio y Web Push con EventBridge Scheduler (tarea 4.5, issue #35)
+- **Problema abordado:** Permitir a cada usuario crear, pausar/reactivar y eliminar alertas de precio por portfolio, registrar suscripciones Web Push en su navegador y evaluar alertas activas de forma periódica e idempotente enviando notificaciones push cuando se cumple la condición, sin comprometer la seguridad de la base de datos de producción en desarrollo local.
+- **Prompt / Herramienta utilizada:** Gemini, diseñando la solución a partir de `prisma/schema.prisma`, `backend/src/handlers/portfolios.ts`, `backend/src/dev/server-routes.ts`, `template.yaml`, `frontend/src/lib/api.ts`, `frontend/src/components/app-header.tsx` y `frontend/src/components/alerts.tsx`.
+- **Código / Arquitectura generada:**
+  - **Backend e infra:** `core/alerts.ts` implementa las validaciones, el CRUD de alertas y suscripciones, la comparación decimal exacta con `BigInt` y el motor idempotente `checkActiveAlerts` (marca `active = false` y `triggered_at` antes de enviar el push para evitar duplicados, y limpia suscripciones vencidas `404/410`). Se agregaron `handlers/alert-store.ts`, `handlers/alerts.ts` (`AlertsFunction` con RLS) y `handlers/check-alerts.ts` (`CheckAlertsFunction` programada cada 15 minutos con EventBridge y `web-push`), sincronizados en `template.yaml` (con parámetros VAPID opcionales) y `server-routes.ts`, junto con 10 tests unitarios en `core/alerts.test.ts`.
+  - **Frontend:** Service Worker en `frontend/public/sw.js`, cliente API actualizado en `lib/api.ts`, pantalla `/alertas/` (P9, `components/alerts.tsx`) integrada con `PortfolioGate` para gestionar alertas y activar notificaciones Web Push, y enlace de navegación en `app-header.tsx`. Se agregó un `SymbolCombobox` que combina y deduplica los activos de las tenencias (`listHoldings`) y alertas previas (`listAlerts`), autocompletando la clase de activo al seleccionar una sugerencia sin bloquear el ingreso de texto libre para activos fuera de cartera.
+- **Validación y Corrección Humana:**
+  - Al probar el bundle ESM local de `check-alerts.ts` con `esbuild` en Node, se detectó que `web-push` no expone `export default` como módulo externo; se corrigió a `import * as webpush from "web-push"`.
+  - Se ubicó `alertas/page.tsx` dentro del layout privado para mantener visible `AppHeader` en la navegación, y se refinó el desplegable de símbolos con `cursor-pointer` para mejorar la UX.
+  - Por seguridad, se decidió no utilizar `SUPABASE_SERVICE_ROLE_KEY` en local (ya que la instancia de Supabase corresponde a producción) ni levantar un stack Docker solo para esta prueba; se verificó que `check-alerts.ts` salga limpio con `{ skipped: true }` cuando falta la clave.
+  - Se verificaron `npm run typecheck` y 232/232 tests en verde en backend (incluyendo consistencia entre `template.yaml` y `server-routes.ts`), `pnpm lint` y `pnpm build` en frontend, las pruebas manuales de CRUD y suscripción push en `/alertas/`, y la recepción de notificaciones nativas simulando el evento *Push* desde Chrome DevTools sobre
+
 ---
 
 ## 28/11/2026 — Parámetros opcionales vacíos rompían el primer deploy (issue #40)

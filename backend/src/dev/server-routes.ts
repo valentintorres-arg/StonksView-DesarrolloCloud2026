@@ -7,6 +7,7 @@ import { handler as ping } from "../handlers/ping";
 import { handler as portfolios } from "../handlers/portfolios";
 import { handler as sales } from "../handlers/sales";
 import { handler as transfers } from "../handlers/transfers";
+import { handler as alerts } from "../handlers/alerts";
 import type { Route } from "./router";
 
 export const ROUTES: Route[] = [
@@ -23,5 +24,11 @@ export const ROUTES: Route[] = [
   { method: "DELETE", path: "/holdings/{holdingId}", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/insights", handler: insights },
   { method: "GET", path: "/portfolios/{portfolioId}/insights/latest", handler: insights },
+  { method: "GET", path: "/portfolios/{portfolioId}/alerts", handler: alerts },
+  { method: "POST", path: "/portfolios/{portfolioId}/alerts", handler: alerts },
+  { method: "PATCH", path: "/alerts/{alertId}", handler: alerts },
+  { method: "DELETE", path: "/alerts/{alertId}", handler: alerts },
+  { method: "POST", path: "/push-subscriptions", handler: alerts },
+  { method: "DELETE", path: "/push-subscriptions", handler: alerts },
   { method: "POST", path: "/portfolios/{portfolioId}/holdings/import", handler: portfolios },
 ];

@@ -1,0 +1,128 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type {
+  AlertCheckStore,
+  AlertStore,
+  CachedPrice,
+  NewPriceAlert,
+  NewPushSubscription,
+  PriceAlertPatch,
+  PriceAlertRow,
+  PushSubscriptionRow,
+} from "../core/alerts";
+import type { StoreResult } from "../core/portfolios";
+
+async function currentUserId(client: SupabaseClient): Promise<string | null> {
+  const { data } = await client.auth.getUser();
+  return data.user?.id ?? null;
+}
+
+export function supabaseAlertStore(client: SupabaseClient): AlertStore {
+  return {
+    async listAlerts(portfolioId: string): Promise<StoreResult<PriceAlertRow[]>> {
+      const { data, error } = await client
+        .from("price_alerts")
+        .select("*")
+        .eq("portfolio_id", portfolioId)
+        .order("created_at", { ascending: false });
+      if (error) return { data: null, error };
+      return { data: (data ?? []) as PriceAlertRow[], error: null };
+    },
+
+    async createAlert(input: NewPriceAlert): Promise<StoreResult<PriceAlertRow>> {
+      const userId = await currentUserId(client);
+      const { data, error } = await client
+        .from("price_alerts")
+        .insert({ ...input, ...(userId ? { user_id: userId } : {}) })
+        .select("*")
+        .single();
+      if (error) return { data: null, error };
+      return { data: data as PriceAlertRow, error: null };
+    },
+
+    async updateAlert(id: string, patch: PriceAlertPatch): Promise<StoreResult<PriceAlertRow | null>> {
+      const { data, error } = await client
+        .from("price_alerts")
+        .update(patch)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      if (error) return { data: null, error };
+      return { data: (data as PriceAlertRow | null) ?? null, error: null };
+    },
+
+    async deleteAlert(id: string): Promise<StoreResult<boolean>> {
+      const { data, error } = await client.from("price_alerts").delete().eq("id", id).select("id");
+      if (error) return { data: null, error };
+      return { data: (data?.length ?? 0) > 0, error: null };
+    },
+
+    async upsertPushSubscription(input: NewPushSubscription): Promise<StoreResult<PushSubscriptionRow>> {
+      const userId = await currentUserId(client);
+      const { data, error } = await client
+        .from("push_subscriptions")
+        .upsert({ ...input, ...(userId ? { user_id: userId } : {}) }, { onConflict: "endpoint" })
+        .select("*")
+        .single();
+      if (error) return { data: null, error };
+      return { data: data as PushSubscriptionRow, error: null };
+    },
+
+    async deletePushSubscription(endpoint: string): Promise<StoreResult<boolean>> {
+      const { data, error } = await client
+        .from("push_subscriptions")
+        .delete()
+        .eq("endpoint", endpoint)
+        .select("id");
+      if (error) return { data: null, error };
+      return { data: (data?.length ?? 0) > 0, error: null };
+    },
+  };
+}
+
+export function supabaseServiceAlertCheckStore(): AlertCheckStore | null {
+  const url = process.env.SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+
+  const client = createClient(url, serviceKey, { auth: { persistSession: false } });
+
+  return {
+    async listActiveAlerts(): Promise<PriceAlertRow[]> {
+      const { data, error } = await client.from("price_alerts").select("*").eq("active", true);
+      if (error) throw error;
+      return (data ?? []) as PriceAlertRow[];
+    },
+
+    async getPricesForSymbols(symbols: string[]): Promise<CachedPrice[]> {
+      if (symbols.length === 0) return [];
+      const { data, error } = await client
+        .from("price_cache")
+        .select("symbol, asset_class, price")
+        .in("symbol", symbols);
+      if (error) throw error;
+      return (data ?? []) as CachedPrice[];
+    },
+
+    async markTriggered(alertId: string, triggeredAt: string): Promise<boolean> {
+      const { data, error } = await client
+        .from("price_alerts")
+        .update({ active: false, triggered_at: triggeredAt })
+        .eq("id", alertId)
+        .eq("active", true)
+        .select("id");
+      if (error) throw error;
+      return (data?.length ?? 0) > 0;
+    },
+
+    async listSubscriptionsForUser(userId: string): Promise<PushSubscriptionRow[]> {
+      const { data, error } = await client.from("push_subscriptions").select("*").eq("user_id", userId);
+      if (error) throw error;
+      return (data ?? []) as PushSubscriptionRow[];
+    },
+
+    async deleteSubscriptionById(id: string): Promise<void> {
+      const { error } = await client.from("push_subscriptions").delete().eq("id", id);
+      if (error) throw error;
+    },
+  };
+}

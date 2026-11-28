@@ -41,6 +41,19 @@ Parameters:
     Description: >-
       Email que recibe la alarma de errores de la API (opcional). Vacío: la alarma se ve en
       la consola de CloudWatch pero no notifica.
+  VapidPublicKey:
+    Type: String
+    Default: ""
+    Description: Clave pública VAPID para Web Push (opcional).
+  VapidPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Clave privada VAPID para Web Push (opcional).
+  VapidSubject:
+    Type: String
+    Default: mailto:alertas@stonksview.app
+    Description: "Contacto VAPID (mailto: o URL) para Web Push."
 
 Conditions:
   HasAlarmEmail: !Not [!Equals [!Ref AlarmEmail, ""]]
@@ -321,6 +334,104 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${InsightsFunction}
+      RetentionInDays: 14
+
+  # CRUD de alertas de precio y suscripciones Web Push (tarea 4.5).
+  AlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: alerts.handler
+      Events:
+        ListAlerts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/alerts
+            Method: GET
+        CreateAlert:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/alerts
+            Method: POST
+        UpdateAlert:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /alerts/{alertId}
+            Method: PATCH
+        DeleteAlert:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /alerts/{alertId}
+            Method: DELETE
+        RegisterPushSubscription:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /push-subscriptions
+            Method: POST
+        UnregisterPushSubscription:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /push-subscriptions
+            Method: DELETE
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/handlers/alerts.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        UseNpmCi: true
+
+  AlertsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AlertsFunction}
+      RetentionInDays: 14
+
+  # Chequeo periódico de alertas activas y envío de Web Push (tarea 4.5).
+  CheckAlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: check-alerts.handler
+      Timeout: 30
+      Environment:
+        Variables:
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+          VAPID_PRIVATE_KEY: !Ref VapidPrivateKey
+          VAPID_SUBJECT: !Ref VapidSubject
+      Events:
+        CheckAlertsSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/handlers/check-alerts.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        UseNpmCi: true
+
+  CheckAlertsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${CheckAlertsFunction}
       RetentionInDays: 14
 
   # ---------- Observabilidad (tarea 2.4) ----------
