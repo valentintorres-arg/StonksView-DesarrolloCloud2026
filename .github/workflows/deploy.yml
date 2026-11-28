@@ -105,19 +105,35 @@ jobs:
                 BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
           fi
           echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
+      # Los parámetros opcionales (service role, Groq, email de alarma) solo se
+      # pasan si tienen valor: SAM rechaza "Clave=" vacío, y si se omiten el
+      # template usa su Default "". En un stack ya creado, SAM conserva el valor
+      # anterior del parámetro omitido. Los valores llegan por env, no
+      # interpolados en el script.
       - name: Build and deploy backend
+        env:
+          ARTIFACTS_BUCKET: ${{ steps.artifacts.outputs.bucket }}
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
         run: |
+          params=(
+            "AllowedOrigins=$FRONTEND_URL"
+            "SupabaseUrl=$SUPABASE_URL"
+            "SupabaseAnonKey=$SUPABASE_ANON_KEY"
+          )
+          [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && params+=("SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY")
+          [ -n "$GROQ_API_KEY" ] && params+=("GroqApiKey=$GROQ_API_KEY")
+          [ -n "$ALARM_EMAIL" ] && params+=("AlarmEmail=$ALARM_EMAIL")
+
           sam build
           sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
             --stack-name "$STACK_NAME" \
-            --s3-bucket "${{ steps.artifacts.outputs.bucket }}" --s3-prefix "$STACK_NAME" \
-            --parameter-overrides \
-              "AllowedOrigins=${{ vars.FRONTEND_URL }}" \
-              "SupabaseUrl=${{ vars.SUPABASE_URL }}" \
-              "SupabaseAnonKey=${{ vars.SUPABASE_ANON_KEY }}" \
-              "SupabaseServiceRoleKey=${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-              "GroqApiKey=${{ secrets.GROQ_API_KEY }}" \
-              "AlarmEmail=${{ vars.ALARM_EMAIL }}"
+            --s3-bucket "$ARTIFACTS_BUCKET" --s3-prefix "$STACK_NAME" \
+            --parameter-overrides "${params[@]}"
       - name: Read API URL from the stack
         id: api
         run: |
