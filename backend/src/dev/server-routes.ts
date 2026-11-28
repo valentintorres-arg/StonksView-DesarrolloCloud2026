@@ -30,4 +30,5 @@ export const ROUTES: Route[] = [
   { method: "DELETE", path: "/alerts/{alertId}", handler: alerts },
   { method: "POST", path: "/push-subscriptions", handler: alerts },
   { method: "DELETE", path: "/push-subscriptions", handler: alerts },
+  { method: "POST", path: "/portfolios/{portfolioId}/holdings/import", handler: portfolios },
 ];

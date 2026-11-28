@@ -281,6 +281,20 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 27/11/2026 — Importación masiva de tenencias por CSV (tarea 4.7, issue #37)
+- **Problema abordado:** Permitir la carga masiva de tenencias desde un archivo CSV con validación todo o nada por número de línea (RN-43 y RN-44), respetando RLS y la normalización de sedes (RN-07).
+- **Prompt / Herramienta utilizada:** Claude Code, diseñando la solución a partir de `spec-funcional.md`, `core/portfolios.ts`, `handlers/portfolios.ts`, `template.yaml`, `frontend/src/lib/api.ts` y `frontend/src/components/holdings.tsx`.
+- **Código / Arquitectura generada:**
+  - **Backend:** `core/csv-import.ts` parsea el CSV, valida todas las filas con `createHoldingSchema` y responde `400` con el detalle por línea si alguna falla; si son todas válidas, normaliza sedes contra el portfolio y el propio archivo e inserta en un único `INSERT` atómico (`createHoldings`) en `PortfoliosFunction` (`POST /portfolios/{portfolioId}/holdings/import`), sincronizado en `template.yaml` y `server-routes.ts`.
+  - **Frontend:** pantalla `/tenencias/importar` (P10) integrada con `PortfolioGate` y tema oscuro, con descarga de CSV de ejemplo, vista previa de filas, reporte de errores por línea y acceso directo desde `/tenencias`.
+- **Validación y Corrección Humana:**
+  - Se decidió enviar el contenido del CSV directo a `PortfoliosFunction` (tope de 500 filas) en vez de crear un bucket S3 intermedio para no requerir permisos extra de IAM ni romper la compatibilidad con el Plan B.
+  - En los tests apareció un error de tipado estricto (`TS7006`) en el mock de `createHoldings` que se corrigió tipando `NewHolding[]`.
+  - Al probar la carga real editando el archivo en Excel en español, se detectó que Excel exporta columnas separadas por `;` y decimales con `,`. Se extendió el parser del backend y la vista previa del frontend para detectar el delimitador automáticamente y normalizar decimales, sumando su test unitario correspondiente.
+  - Se verificaron `npm run typecheck`, 227/227 tests en verde en backend, `pnpm lint` y `pnpm build` en frontend, y la importación real contra Supabase reflejada en `/tenencias`.
+
+---
+
 ## 28/11/2026 — Alertas de precio y Web Push con EventBridge Scheduler (tarea 4.5, issue #35)
 - **Problema abordado:** Permitir a cada usuario crear, pausar/reactivar y eliminar alertas de precio por portfolio, registrar suscripciones Web Push en su navegador y evaluar alertas activas de forma periódica e idempotente enviando notificaciones push cuando se cumple la condición, sin comprometer la seguridad de la base de datos de producción en desarrollo local.
 - **Prompt / Herramienta utilizada:** Gemini, diseñando la solución a partir de `prisma/schema.prisma`, `backend/src/handlers/portfolios.ts`, `backend/src/dev/server-routes.ts`, `template.yaml`, `frontend/src/lib/api.ts`, `frontend/src/components/app-header.tsx` y `frontend/src/components/alerts.tsx`.
@@ -292,3 +306,11 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
   - Se ubicó `alertas/page.tsx` dentro del layout privado para mantener visible `AppHeader` en la navegación, y se refinó el desplegable de símbolos con `cursor-pointer` para mejorar la UX.
   - Por seguridad, se decidió no utilizar `SUPABASE_SERVICE_ROLE_KEY` en local (ya que la instancia de Supabase corresponde a producción) ni levantar un stack Docker solo para esta prueba; se verificó que `check-alerts.ts` salga limpio con `{ skipped: true }` cuando falta la clave.
   - Se verificaron `npm run typecheck` y 232/232 tests en verde en backend (incluyendo consistencia entre `template.yaml` y `server-routes.ts`), `pnpm lint` y `pnpm build` en frontend, las pruebas manuales de CRUD y suscripción push en `/alertas/`, y la recepción de notificaciones nativas simulando el evento *Push* desde Chrome DevTools sobre
+
+---
+
+## 28/11/2026 — Parámetros opcionales vacíos rompían el primer deploy (issue #40)
+- **Problema abordado:** Con los recursos de AWS listos (bucket `stonksview-frontend-*`, distribución de CloudFront con OAC y la función `rewrite-index`, permisos de CloudWatch y SNS en la policy `StonksViewGitHubDeploy`) y las variables `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID` y `FRONTEND_URL` cargadas, se encendió `AWS_DEPLOY_ENABLED` y se lanzó el primer deploy. Falló en `sam deploy` con `Invalid value for '--parameter-overrides': SupabaseServiceRoleKey= is not a valid format`: los secrets que el readme marca como opcionales eran obligatorios en la práctica.
+- **Prompt / Herramienta utilizada:** Claude Code (con el Agent Toolkit for AWS), pidiéndole crear los recursos del checklist del primer deploy, lanzarlo y corregir el error que apareció.
+- **Código / Arquitectura generada:** En el paso "Build and deploy backend" de `deploy.yml`, los parámetros de SAM se arman en un array y `SupabaseServiceRoleKey`, `GroqApiKey` y `AlarmEmail` solo se agregan si tienen valor; si no, el template usa su `Default: ""`. Todos los valores llegan al paso por `env:` en lugar de interpolarse con `${{ }}` dentro del script.
+- **Validación y Corrección Humana:** Se confirmó en `template.yaml` que los tres parámetros tienen `Default: ""`, así que omitirlos es equivalente a dejarlos vacíos. Se validó el YAML y se simuló el armado de parámetros con y sin los opcionales. Pasar los valores por `env:` evita que un secret con comillas o `$` rompa el script o se interprete como código. Queda anotado que, en un stack ya creado, SAM conserva el valor anterior de un parámetro omitido: borrar un secret no lo vacía en las Lambdas. El deploy real se prueba al mergear este PR (`AWS_DEPLOY_ENABLED` ya está en `true`).
