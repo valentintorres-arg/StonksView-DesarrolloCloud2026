@@ -275,3 +275,120 @@ describe("computePortfolioMetrics", () => {
     });
   });
 });
+
+describe("riesgo de contraparte (bySourceType y custody)", () => {
+  it("agrupa por tipo de sede y separa autocustodia de custodia de terceros", () => {
+    const metrics = computePortfolioMetrics(
+      [
+        {
+          id: "1",
+          symbol: "BTC",
+          assetClass: "crypto",
+          quantity: "1",
+          costBasis: "40000",
+          fee: null,
+          sourceName: "Binance",
+          sourceType: "exchange",
+        },
+        {
+          id: "2",
+          symbol: "ETH",
+          assetClass: "crypto",
+          quantity: "5",
+          costBasis: "2000",
+          fee: null,
+          sourceName: "Kraken",
+          sourceType: "exchange",
+        },
+        {
+          id: "3",
+          symbol: "BTC",
+          assetClass: "crypto",
+          quantity: "0.5",
+          costBasis: "40000",
+          fee: null,
+          sourceName: "Ledger",
+          sourceType: "wallet",
+        },
+        {
+          id: "4",
+          symbol: "SPY",
+          assetClass: "etf",
+          quantity: "25",
+          costBasis: "500",
+          fee: null,
+          sourceName: "IOL",
+          sourceType: "broker",
+        },
+      ],
+      (symbol) => ({ BTC: "50000", ETH: "2000", SPY: "600" })[symbol],
+    );
+
+    // Total = 50.000 (Binance) + 10.000 (Kraken) + 25.000 (Ledger) + 15.000 (IOL) = 100.000
+    expect(metrics.bySourceType).toEqual([
+      { sourceType: "exchange", value: "60000", sharePercent: "60.00", sources: 2, lots: 2 },
+      { sourceType: "wallet", value: "25000", sharePercent: "25.00", sources: 1, lots: 1 },
+      { sourceType: "broker", value: "15000", sharePercent: "15.00", sources: 1, lots: 1 },
+    ]);
+
+    expect(metrics.custody).toEqual({
+      selfCustody: { value: "25000", sharePercent: "25.00", sources: 1 },
+      thirdParty: { value: "75000", sharePercent: "75.00", sources: 3 },
+    });
+  });
+
+  it("cuenta una sola sede cuando hay múltiples lotes en la misma sede y omite lotes en cero", () => {
+    const metrics = computePortfolioMetrics(
+      [
+        {
+          id: "1",
+          symbol: "BTC",
+          assetClass: "crypto",
+          quantity: "1",
+          costBasis: null,
+          fee: null,
+          sourceName: "Binance",
+          sourceType: "exchange",
+        },
+        {
+          id: "2",
+          symbol: "ETH",
+          assetClass: "crypto",
+          quantity: "1",
+          costBasis: null,
+          fee: null,
+          sourceName: " binance ",
+          sourceType: "exchange",
+        },
+        {
+          id: "3",
+          symbol: "SOL",
+          assetClass: "crypto",
+          quantity: "0",
+          costBasis: null,
+          fee: null,
+          sourceName: "Ledger",
+          sourceType: "wallet",
+        },
+      ],
+      (symbol) => ({ BTC: "300", ETH: "100", SOL: "50" })[symbol],
+    );
+
+    expect(metrics.bySourceType).toEqual([
+      { sourceType: "exchange", value: "400", sharePercent: "100.00", sources: 1, lots: 2 },
+    ]);
+    expect(metrics.custody).toEqual({
+      selfCustody: { value: "0", sharePercent: "0.00", sources: 0 },
+      thirdParty: { value: "400", sharePercent: "100.00", sources: 1 },
+    });
+  });
+
+  it("devuelve sharePercent null cuando no hay tenencias valuadas", () => {
+    const metrics = computePortfolioMetrics([], () => undefined);
+    expect(metrics.bySourceType).toEqual([]);
+    expect(metrics.custody).toEqual({
+      selfCustody: { value: "0", sharePercent: null, sources: 0 },
+      thirdParty: { value: "0", sharePercent: null, sources: 0 },
+    });
+  });
+});
