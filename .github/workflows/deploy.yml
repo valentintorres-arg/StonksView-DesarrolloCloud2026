@@ -119,6 +119,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
+          # sam build corre `npm ci` en paralelo para cada Lambda: con tantas
+          # descargas, un corte de red (ECONNRESET) tumbaba el deploy.
+          NPM_CONFIG_FETCH_RETRIES: "5"
         run: |
           params=(
             "AllowedOrigins=$FRONTEND_URL"
