@@ -1,10 +1,10 @@
 // Motor de métricas determinístico del portfolio (tarea 4.1, issue #31).
 //
 // Funciones puras: reciben los lotes (`holdings`) y los precios actuales y
-// devuelven el patrimonio por sede y por clase de activo, la ganancia no
-// realizada y la concentración de riesgo. No consultan la base ni la red,
-// así se reutilizan desde cualquier adaptador y son las cifras que después
-// recibe el LLM: la IA interpreta estos números, nunca los calcula.
+// devuelven el patrimonio por sede, por tipo de sede y por clase de activo,
+// la ganancia no realizada y la concentración de riesgo. No consultan la base
+// ni la red, así se reutilizan desde cualquier adaptador y son las cifras que
+// después recibe el LLM: la IA interpreta estos números, nunca los calcula.
 //
 // Supuestos (los mismos que usa transfer_holding):
 // - Cada fila de holdings es un lote; `costBasis` es el costo POR UNIDAD.
@@ -61,6 +61,27 @@ export interface SourceBreakdown {
   value: string;
   sharePercent: string | null;
   lots: number;
+}
+
+export interface SourceTypeBreakdown {
+  sourceType: string;
+  value: string;
+  sharePercent: string | null;
+  sources: number;
+  lots: number;
+}
+
+export interface CustodyExposure {
+  value: string;
+  sharePercent: string | null;
+  sources: number;
+}
+
+export interface CustodySummary {
+  // Wallets propias (sourceType === "wallet").
+  selfCustody: CustodyExposure;
+  // Plataformas de terceros (exchanges, brokers y otras sedes).
+  thirdParty: CustodyExposure;
 }
 
 export interface AssetClassBreakdown {
@@ -132,6 +153,8 @@ export interface PortfolioMetrics {
   valuedLots: number;
   unpricedHoldings: Array<Pick<HoldingLot, "id" | "symbol" | "assetClass">>;
   bySource: SourceBreakdown[];
+  bySourceType: SourceTypeBreakdown[];
+  custody: CustodySummary;
   byAssetClass: AssetClassBreakdown[];
   bySymbol: SymbolBreakdown[];
   unrealizedGain: UnrealizedGain;
@@ -184,7 +207,7 @@ export function computePortfolioMetrics(
     const sourceKey = normalizeSource(lot.sourceName);
     const source = sources.get(sourceKey) ?? {
       sourceName: lot.sourceName.trim(),
-      sourceType: lot.sourceType,
+      sourceType: lot.sourceType.trim().toLowerCase(),
       value: ZERO,
       lots: 0,
     };
@@ -233,6 +256,57 @@ export function computePortfolioMetrics(
     }),
   );
 
+  // Exposición por tipo de sede y custodia propia vs. terceros (issue #98).
+  const sourceTypes = new Map<string, Group & { sourceType: string; sources: number }>();
+  let selfCustodyValue = ZERO;
+  let selfCustodySources = 0;
+  let thirdPartyValue = ZERO;
+  let thirdPartySources = 0;
+
+  for (const s of sources.values()) {
+    const group = sourceTypes.get(s.sourceType) ?? {
+      sourceType: s.sourceType,
+      value: ZERO,
+      sources: 0,
+      lots: 0,
+    };
+    group.value = add(group.value, s.value);
+    group.sources += 1;
+    group.lots += s.lots;
+    sourceTypes.set(s.sourceType, group);
+
+    if (s.sourceType === "wallet") {
+      selfCustodyValue = add(selfCustodyValue, s.value);
+      selfCustodySources += 1;
+    } else {
+      thirdPartyValue = add(thirdPartyValue, s.value);
+      thirdPartySources += 1;
+    }
+  }
+
+  const bySourceType = sortByValue([...sourceTypes.values()], (t) => t.sourceType).map(
+    ({ sourceType, value, sources: count, lots }) => ({
+      sourceType,
+      value: toString(value),
+      sharePercent: share(value),
+      sources: count,
+      lots,
+    }),
+  );
+
+  const custody: CustodySummary = {
+    selfCustody: {
+      value: toString(selfCustodyValue),
+      sharePercent: share(selfCustodyValue),
+      sources: selfCustodySources,
+    },
+    thirdParty: {
+      value: toString(thirdPartyValue),
+      sharePercent: share(thirdPartyValue),
+      sources: thirdPartySources,
+    },
+  };
+
   const byAssetClass = sortByValue([...assetClasses.values()], (a) => a.assetClass).map(
     ({ assetClass, value, lots }) => ({
       assetClass,
@@ -260,6 +334,8 @@ export function computePortfolioMetrics(
     valuedLots,
     unpricedHoldings,
     bySource,
+    bySourceType,
+    custody,
     byAssetClass,
     bySymbol,
     unrealizedGain: {
