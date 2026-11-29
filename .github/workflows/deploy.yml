@@ -27,6 +27,11 @@ name: Deploy
 # sobre esos recursos. La variable ALARM_EMAIL es opcional: si está, crea el
 # topic SNS stonksview-alarms (sns:CreateTopic, DeleteTopic, Subscribe,
 # GetTopicAttributes, SetTopicAttributes y Unsubscribe sobre stonksview-*).
+# Alertas (tarea 4.5): la tarea programada de CheckAlerts es una regla de
+# EventBridge; la policy necesita events:DescribeRule, PutRule, DeleteRule,
+# PutTargets, RemoveTargets, ListTargetsByRule, ListTagsForResource,
+# TagResource y UntagResource sobre
+# arn:aws:events:us-east-2:<cuenta>:rule/stonksview-*.
 # Artefactos de SAM: en lugar de --resolve-s3 (que crea el stack y el bucket
 # aws-sam-cli-managed-default, fuera del prefijo que permite la policy) se usa
 # el bucket stonksview-sam-artifacts-<cuenta>-<región>, que el job crea si no

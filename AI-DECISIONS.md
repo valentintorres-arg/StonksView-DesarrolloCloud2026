@@ -346,3 +346,11 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 - **Código / Arquitectura generada:** `NPM_CONFIG_FETCH_RETRIES=5` (el default de npm es 2) en el paso de `sam build` de `deploy.yml` y de `ci.yml`.
 - **Validación y Corrección Humana:** Antes de ver el log la IA supuso que faltaban permisos de EventBridge para las alertas; el log mostró que era solo un error de red y se descartó tocar la policy. Se verificó que npm toma la variable y que los YAML son válidos. Reduce la probabilidad de falla, no la elimina: ante un corte prolongado hay que volver a correr el job.
 
+---
+
+## 29/11/2026 — Permisos de EventBridge para el deploy de las alertas
+- **Problema abordado:** El deploy del PR #80 falló en CloudFormation: `github-actions-deploy` no tenía `events:DescribeRule` para crear la regla programada de `CheckAlertsFunction` (tarea 4.5). El stack volvió a la versión anterior.
+- **Prompt / Herramienta utilizada:** Claude Code, pasándole el log del deploy y pidiéndole anotar los permisos.
+- **Código / Arquitectura generada:** Los permisos `events:*` necesarios, acotados a reglas `stonksview-*`, quedaron en el comentario de `deploy.yml` y en el checklist de deploy del readme.
+- **Validación y Corrección Humana:** La IA no modificó IAM: la policy la actualiza un integrante con un usuario administrador. El log solo nombraba `events:DescribeRule`; el resto son las acciones que CloudFormation usa sobre una regla y todavía no se probaron con un deploy real.
+
