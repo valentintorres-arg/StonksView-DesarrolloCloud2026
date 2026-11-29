@@ -105,6 +105,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
         </p>
       )}
 
+      <UpcomingLockups holdings={[...holdings.values()]} />
+
       <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
         <FilterSelect label="Sede" value={source} onChange={setSource}>
           <option value="">Todas las sedes</option>
@@ -403,7 +405,14 @@ function LotRow({
         <td className="px-3 py-2 text-right tabular-nums">
           {lot.costBasis === null ? <span className="text-neutral-500">—</span> : money(lot.costBasis, currency)}
         </td>
-        <td className="px-3 py-2">{holding?.acquiredAt ? day(holding.acquiredAt) : <span className="text-neutral-500">—</span>}</td>
+        <td className="px-3 py-2">
+          <div>{holding?.acquiredAt ? day(holding.acquiredAt) : <span className="text-neutral-500">—</span>}</div>
+          {holding?.lockupExpiry && (
+            <div className="text-xs text-amber-700 dark:text-amber-300">
+              Lockup: {day(holding.lockupExpiry)}
+            </div>
+          )}
+        </td>
         <td className="px-3 py-2 text-right tabular-nums">
           {lot.value === null ? <span className="text-neutral-500">—</span> : money(lot.value, currency)}
         </td>
@@ -464,5 +473,123 @@ function LotRow({
         </tr>
       )}
     </>
+  );
+}
+
+type LockupWindow = 7 | 30 | "all";
+
+function lockupDaysLeft(iso: string): number {
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const expiryUtc = Date.parse(`${iso.slice(0, 10)}T00:00:00.000Z`);
+  return Math.round((expiryUtc - todayUtc) / 86_400_000);
+}
+
+function UpcomingLockups({ holdings }: { holdings: Holding[] }) {
+  const [windowDays, setWindowDays] = useState<LockupWindow>(30);
+
+  const withLockup = holdings
+    .filter((h): h is Holding & { lockupExpiry: string } => Boolean(h.lockupExpiry))
+    .map((h) => ({ holding: h, daysLeft: lockupDaysLeft(h.lockupExpiry) }))
+    .sort((a, b) => a.daysLeft - b.daysLeft || a.holding.symbol.localeCompare(b.holding.symbol));
+
+  const visible =
+    windowDays === "all"
+      ? withLockup
+      : withLockup.filter((item) => item.daysLeft <= windowDays);
+
+  return (
+    <section
+      aria-labelledby="lockups-title"
+      className="mt-6 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="lockups-title" className="text-sm font-semibold">
+            Vencimientos de lockup
+          </h2>
+          <p className="mt-0.5 text-xs text-neutral-500">
+            Lotes con fecha de liberación programada. Si activaste las notificaciones en{" "}
+            <Link href="/alertas/" className="text-emerald-700 hover:underline dark:text-emerald-400">
+              Alertas
+            </Link>
+            , recibirás un aviso push 3 días y 1 día antes.
+          </p>
+        </div>
+        {withLockup.length > 0 && (
+          <div className="flex gap-1.5 text-xs">
+            {([7, 30, "all"] as const).map((opt) => (
+              <button
+                key={String(opt)}
+                type="button"
+                onClick={() => setWindowDays(opt)}
+                className={`cursor-pointer rounded-full px-2.5 py-1 font-medium transition ${
+                  windowDays === opt
+                    ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                    : "border border-neutral-300 text-neutral-600 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900"
+                }`}
+              >
+                {opt === "all" ? `Todos (${withLockup.length})` : `${opt} días`}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {withLockup.length === 0 ? (
+        <p className="mt-3 text-xs text-neutral-500">
+          No tenés lotes con lockup cargado. Podés indicar una fecha de fin de bloqueo al crear o editar una tenencia.
+        </p>
+      ) : visible.length === 0 ? (
+        <p className="mt-3 text-xs text-neutral-500">
+          No hay vencimientos en los próximos {windowDays} días.
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-neutral-100 text-sm dark:divide-neutral-900">
+          {visible.map(({ holding, daysLeft }) => {
+            const badge =
+              daysLeft < 0
+                ? { text: "Liberado", cls: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300" }
+                : daysLeft === 0
+                  ? { text: "Se libera hoy", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" }
+                  : daysLeft <= 3
+                    ? {
+                        text: daysLeft === 1 ? "Mañana" : `En ${daysLeft} días`,
+                        cls: "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300",
+                      }
+                    : {
+                        text: `En ${daysLeft} días`,
+                        cls: "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
+                      };
+
+            return (
+              <li key={holding.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{holding.symbol}</span>
+                    <span className="tabular-nums text-neutral-600 dark:text-neutral-300">
+                      {quantity(holding.quantity)}
+                    </span>
+                    <span className="text-xs text-neutral-500">en {holding.sourceName}</span>
+                    <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${badge.cls}`}>
+                      {badge.text}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Vence el {day(holding.lockupExpiry)} · {assetClassLabel(holding.assetClass)}
+                  </p>
+                </div>
+                <Link
+                  href={`/tenencias/editar/?id=${encodeURIComponent(holding.id)}`}
+                  className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Editar lote
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
