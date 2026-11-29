@@ -3,6 +3,7 @@
 import * as webpush from "web-push";
 import { checkActiveAlerts, type PushPayload, type PushSender, type PushSubscriptionRow } from "../core/alerts";
 import { supabaseServiceAlertCheckStore } from "./alert-store";
+import { checkUpcomingLockups } from "../core/lockups";
 
 function createWebPushSender(): PushSender | null {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -44,10 +45,10 @@ export async function handler() {
     },
   };
 
-  const summary = await checkActiveAlerts(store, sender, (error) => {
-    console.error("Error enviando Web Push", error);
-  });
+  const onPushError = (error: unknown) => console.error("Error enviando Web Push", error);
+  const summary = await checkActiveAlerts(store, sender, onPushError);
+  const lockups = await checkUpcomingLockups(store, sender, onPushError);
 
-  console.info(JSON.stringify({ msg: "check_alerts", ...summary }));
-  return summary;
+  console.info(JSON.stringify({ msg: "check_alerts", ...summary, lockups }));
+  return { ...summary, lockups };
 }

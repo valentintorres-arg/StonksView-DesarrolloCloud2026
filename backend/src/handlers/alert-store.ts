@@ -10,6 +10,7 @@ import type {
   PushSubscriptionRow,
 } from "../core/alerts";
 import type { StoreResult } from "../core/portfolios";
+import type { LockupCheckStore, UpcomingLockupRow } from "../core/lockups";
 
 async function currentUserId(client: SupabaseClient): Promise<string | null> {
   const { data } = await client.auth.getUser();
@@ -79,7 +80,7 @@ export function supabaseAlertStore(client: SupabaseClient): AlertStore {
   };
 }
 
-export function supabaseServiceAlertCheckStore(): AlertCheckStore | null {
+export function supabaseServiceAlertCheckStore(): (AlertCheckStore & LockupCheckStore) | null {
   const url = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return null;
@@ -123,6 +124,38 @@ export function supabaseServiceAlertCheckStore(): AlertCheckStore | null {
     async deleteSubscriptionById(id: string): Promise<void> {
       const { error } = await client.from("push_subscriptions").delete().eq("id", id);
       if (error) throw error;
+    },
+
+    async listUpcomingLockups(fromIso: string, toIso: string): Promise<UpcomingLockupRow[]> {
+      const { data, error } = await client
+        .from("holdings")
+        .select("id, portfolio_id, symbol, asset_class, quantity::text, source_name, lockup_expiry, portfolios!inner(user_id)")
+        .gt("quantity", 0)
+        .not("lockup_expiry", "is", null)
+        .gte("lockup_expiry", fromIso)
+        .lte("lockup_expiry", toIso);
+      if (error) throw error;
+   
+      type RawRow = Omit<UpcomingLockupRow, "user_id"> & {
+        portfolios: { user_id: string } | Array<{ user_id: string }>;
+      };
+   
+      return ((data ?? []) as unknown as RawRow[])
+        .map((row) => {
+          const userId = Array.isArray(row.portfolios) ? row.portfolios[0]?.user_id : row.portfolios?.user_id;
+          if (!userId) return null;
+          return {
+            id: row.id,
+            portfolio_id: row.portfolio_id,
+            user_id: userId,
+            symbol: row.symbol,
+            asset_class: row.asset_class,
+            quantity: row.quantity,
+            source_name: row.source_name,
+            lockup_expiry: row.lockup_expiry,
+          };
+        })
+        .filter((row): row is UpcomingLockupRow => row !== null);
     },
   };
 }
