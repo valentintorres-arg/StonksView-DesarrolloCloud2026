@@ -1,8 +1,8 @@
 "use client";
 
-// Barra superior de las pantallas privadas: marca, navegación con íconos, alta
-// de tenencia (siempre visible, según la spec), tema, email y cierre de
-// sesión. En el celular la navegación pasa a una barra fija abajo.
+// Barra superior de las pantallas privadas: marca, navegación, alta de
+// tenencia (siempre visible, según la spec), tema, email y cierre de sesión.
+// En el celular la navegación pasa a una barra fija abajo, con íconos.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -31,6 +31,9 @@ const SECTIONS: Array<{ href: string; label: string; icon: ComponentType<SVGProp
   { href: "/rebalanceo/", label: "Rebalanceo", icon: RebalanceIcon },
 ];
 
+const ICON_BUTTON =
+  "grid h-8 w-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100";
+
 function useActive() {
   const pathname = usePathname();
   return (href: string) =>
@@ -44,56 +47,48 @@ export function AppHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-background/80 backdrop-blur dark:border-neutral-800">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link href="/" aria-label="StonksView, ir al dashboard">
-              <Logo className="text-base" />
+      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-surface dark:border-neutral-800">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-stretch justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-stretch gap-8">
+            <Link href="/" aria-label="StonksView, ir al dashboard" className="flex items-center">
+              <Logo className="text-[15px]" />
             </Link>
-            <nav aria-label="Principal" className="hidden items-center gap-1 text-sm md:flex">
-              {SECTIONS.map(({ href, label, icon: Icon }) => {
+            <nav aria-label="Principal" className="hidden items-stretch gap-6 text-sm md:flex">
+              {SECTIONS.map(({ href, label }) => {
                 const active = isActive(href);
                 return (
                   <Link
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 font-medium transition-colors ${
+                    className={`-mb-px flex items-center border-b-2 transition-colors ${
                       active
-                        ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
+                        ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
+                        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
                     }`}
                   >
-                    <Icon width={18} height={18} />
-                    <span className="hidden lg:inline">{label}</span>
-                    <span className="sr-only lg:hidden">{label}</span>
+                    {label}
                   </Link>
                 );
               })}
             </nav>
           </div>
-          <div className="flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-1.5 text-sm">
+            <span className="mr-2 hidden max-w-56 truncate text-xs text-neutral-500 xl:inline" title={email ?? undefined}>
+              {email}
+            </span>
+            <ThemeToggle />
+            <button type="button" onClick={() => void signOut()} aria-label="Cerrar sesión" title="Cerrar sesión" className={ICON_BUTTON}>
+              <LogoutIcon width={17} height={17} />
+            </button>
             <Link
               href="/tenencias/nueva/"
               aria-label="Nueva tenencia"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white shadow-sm hover:bg-emerald-800"
+              className="ml-2 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md bg-neutral-900 px-3 text-[13px] font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
             >
-              <PlusIcon width={16} height={16} />
+              <PlusIcon width={15} height={15} />
               <span className="hidden sm:inline">Nueva tenencia</span>
             </Link>
-            <ThemeToggle />
-            <span className="hidden max-w-48 truncate text-neutral-500 xl:inline" title={email ?? undefined}>
-              {email}
-            </span>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-              className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
-            >
-              <LogoutIcon width={18} height={18} />
-            </button>
           </div>
         </div>
       </header>
@@ -101,7 +96,7 @@ export function AppHeader() {
       <nav
         data-mobile-nav
         aria-label="Principal (celular)"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden dark:border-neutral-800"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden dark:border-neutral-800"
       >
         <ul className="grid grid-cols-5">
           {SECTIONS.map(({ href, label, icon: Icon }) => {
@@ -111,11 +106,13 @@ export function AppHeader() {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${
-                    active ? "text-emerald-700 dark:text-emerald-400" : "text-neutral-500"
+                  className={`-mt-px flex flex-col items-center gap-0.5 border-t-2 pb-2 pt-2 text-[10.5px] ${
+                    active
+                      ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
+                      : "border-transparent text-neutral-500"
                   }`}
                 >
-                  <Icon width={22} height={22} />
+                  <Icon width={20} height={20} strokeWidth={1.6} />
                   <span className="max-w-full truncate px-0.5">{label}</span>
                 </Link>
               </li>
@@ -141,9 +138,9 @@ function ThemeToggle() {
       onClick={() => applyTheme(NEXT[choice])}
       aria-label={`${LABEL[choice]}. Cambiar a ${LABEL[NEXT[choice]].toLowerCase()}`}
       title={LABEL[choice]}
-      className="grid h-9 w-9 place-items-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
+      className={ICON_BUTTON}
     >
-      <Icon width={18} height={18} />
+      <Icon width={17} height={17} />
     </button>
   );
 }

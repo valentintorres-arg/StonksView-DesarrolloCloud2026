@@ -92,17 +92,19 @@ export const LogoutIcon = (p: P) => (
   </Icon>
 );
 
-// Marca: flecha que sube dentro de un cuadrado redondeado.
+// Marca: tres barras ascendentes y el nombre, en el color del texto.
 export function Logo({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 16l5-5 4 3 7-8" />
-          <path d="M15 6h5v5" />
-        </svg>
+    <span className={`inline-flex items-center gap-2 tracking-tight ${className}`}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" className="text-emerald-600 dark:text-emerald-400">
+        <rect x="1" y="9" width="3.5" height="6" fill="currentColor" opacity="0.45" />
+        <rect x="6.25" y="5.5" width="3.5" height="9.5" fill="currentColor" opacity="0.7" />
+        <rect x="11.5" y="1" width="3.5" height="14" fill="currentColor" />
+      </svg>
+      <span>
+        <span className="font-semibold">Stonks</span>
+        <span className="font-normal text-neutral-500">View</span>
       </span>
-      StonksView
     </span>
   );
 }
