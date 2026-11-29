@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
+/* Tema (issue #83). El modo oscuro sale de la clase .dark en <html>, que pone
+   el script de layout.tsx según la elección guardada o la del sistema. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f4f6fa;
+  --foreground: #161b26;
+  --surface: #ffffff;
+  --muted: #5d6679;
+  --faint: #8a93a6;
+  color-scheme: light;
 }
 
+.dark {
+  --background: #0a0e16;
+  --foreground: #e8ebf2;
+  --surface: #111723;
+  --muted: #949db0;
+  --faint: #6b7489;
+  color-scheme: dark;
+}
+
+/* Las pantallas usan neutral y emerald de Tailwind: redefinirlos acá le da a
+   toda la app la misma paleta sin tocar cada componente. Neutral pasa a un
+   gris azulado; 400 y 500 cambian con el tema para mantener el contraste. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-neutral-50: #f5f7fb;
+  --color-neutral-100: #eceff5;
+  --color-neutral-200: #dfe3ec;
+  --color-neutral-300: #c6cddb;
+  --color-neutral-400: var(--faint);
+  --color-neutral-500: var(--muted);
+  --color-neutral-600: #4a5266;
+  --color-neutral-700: #323a4c;
+  --color-neutral-800: #222938;
+  --color-neutral-900: #171c28;
+  --color-neutral-950: #0d111a;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+  --color-emerald-950: #022c22;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Tarjetas: todo bloque con borde y esquinas redondeadas se apoya sobre la
+   superficie. :where no suma especificidad, así un bg-* del componente gana. */
+:where(.rounded-lg.border, .rounded-xl.border, .rounded-2xl.border) {
+  background-color: var(--surface);
+}
+
+:where(.rounded-lg.border, .rounded-xl.border, .rounded-2xl.border):not(.dark *) {
+  box-shadow: 0 1px 2px rgb(22 27 38 / 0.04), 0 1px 3px rgb(22 27 38 / 0.06);
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+table,
+dd {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-emerald-500);
+  outline-offset: 2px;
+}
+
+/* En el celular la navegación va abajo y fija: que no tape el contenido. */
+@media (max-width: 767px) {
+  body:has([data-mobile-nav]) {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
 }

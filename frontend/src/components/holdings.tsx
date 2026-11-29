@@ -17,7 +17,7 @@ import { errorMessage, useLoad } from "@/lib/use-load";
 
 export function HoldingsScreen() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Tenencias</h1>
         <Link
