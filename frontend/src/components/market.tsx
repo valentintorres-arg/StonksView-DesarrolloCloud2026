@@ -1,20 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ErrorBox, Status } from "@/components/feedback";
 import { api, type MarketQuote } from "@/lib/api";
 import { assetClassLabel, dateTime, money, percent } from "@/lib/format";
+import {
+  type CatalogAsset,
+  type ClassChoice,
+  MARKET_CATALOG,
+  matchesQuery,
+  normalizeQuery,
+  resolveSearch,
+  type SearchAssetClass,
+} from "@/lib/market-search";
 import { useLoad } from "@/lib/use-load";
 
-type SearchAssetClass = "crypto" | "stock" | "etf" | "cedear";
 type FilterKey = "all" | "favorites" | "portfolio" | SearchAssetClass;
-
-interface CatalogAsset {
-  symbol: string;
-  name: string;
-  assetClass: SearchAssetClass;
-  aliases?: string[];
-}
 
 interface FavoriteAsset {
   symbol: string;
@@ -22,54 +23,9 @@ interface FavoriteAsset {
 }
 
 const FAVORITES_STORAGE_KEY = "stonksview:market-favorites";
-
-const MARKET_CATALOG: CatalogAsset[] = [
-  // Cripto
-  { symbol: "BTC", name: "Bitcoin", assetClass: "crypto" },
-  { symbol: "ETH", name: "Ethereum", assetClass: "crypto" },
-  { symbol: "SOL", name: "Solana", assetClass: "crypto" },
-  { symbol: "ADA", name: "Cardano", assetClass: "crypto" },
-  { symbol: "XRP", name: "Ripple", assetClass: "crypto" },
-  { symbol: "BNB", name: "BNB", assetClass: "crypto", aliases: ["Binance Coin"] },
-  { symbol: "DOGE", name: "Dogecoin", assetClass: "crypto" },
-  { symbol: "AVAX", name: "Avalanche", assetClass: "crypto" },
-  { symbol: "DOT", name: "Polkadot", assetClass: "crypto" },
-  { symbol: "LINK", name: "Chainlink", assetClass: "crypto" },
-  { symbol: "USDT", name: "Tether", assetClass: "crypto", aliases: ["Dolar cripto"] },
-  { symbol: "USDC", name: "USD Coin", assetClass: "crypto", aliases: ["Dolar cripto"] },
-
-  // ETFs
-  { symbol: "SPY", name: "S&P 500 ETF (SPDR)", assetClass: "etf", aliases: ["S&P 500", "SP500", "SYP500", "S&P500"] },
-  { symbol: "VOO", name: "Vanguard S&P 500 ETF", assetClass: "etf", aliases: ["S&P 500", "SP500", "SYP500"] },
-  { symbol: "QQQ", name: "Nasdaq 100 ETF", assetClass: "etf", aliases: ["Nasdaq", "NDX"] },
-  { symbol: "DIA", name: "Dow Jones ETF", assetClass: "etf", aliases: ["Dow Jones"] },
-  { symbol: "IWM", name: "Russell 2000 ETF", assetClass: "etf" },
-  { symbol: "GLD", name: "Oro ETF (SPDR Gold)", assetClass: "etf", aliases: ["Gold", "Oro"] },
-
-  // Acciones
-  { symbol: "AAPL", name: "Apple", assetClass: "stock" },
-  { symbol: "MSFT", name: "Microsoft", assetClass: "stock" },
-  { symbol: "NVDA", name: "Nvidia", assetClass: "stock" },
-  { symbol: "GOOGL", name: "Alphabet (Google)", assetClass: "stock", aliases: ["Google"] },
-  { symbol: "AMZN", name: "Amazon", assetClass: "stock" },
-  { symbol: "META", name: "Meta Platforms", assetClass: "stock", aliases: ["Facebook"] },
-  { symbol: "TSLA", name: "Tesla", assetClass: "stock" },
-  { symbol: "AMD", name: "AMD", assetClass: "stock" },
-  { symbol: "NFLX", name: "Netflix", assetClass: "stock" },
-  { symbol: "KO", name: "Coca-Cola", assetClass: "stock", aliases: ["Coca Cola"] },
-  { symbol: "MELI", name: "Mercado Libre", assetClass: "stock", aliases: ["MercadoLibre"] },
-
-  // CEDEARs
-  { symbol: "SPY", name: "S&P 500 (CEDEAR)", assetClass: "cedear", aliases: ["S&P 500", "SP500", "SYP500", "S&P500"] },
-  { symbol: "MELI", name: "Mercado Libre (CEDEAR)", assetClass: "cedear", aliases: ["MercadoLibre"] },
-  { symbol: "KO", name: "Coca-Cola (CEDEAR)", assetClass: "cedear", aliases: ["Coca Cola"] },
-  { symbol: "AAPL", name: "Apple (CEDEAR)", assetClass: "cedear" },
-  { symbol: "NVDA", name: "Nvidia (CEDEAR)", assetClass: "cedear" },
-  { symbol: "TSLA", name: "Tesla (CEDEAR)", assetClass: "cedear" },
-  { symbol: "GOOGL", name: "Google (CEDEAR)", assetClass: "cedear", aliases: ["Alphabet"] },
-  { symbol: "AMZN", name: "Amazon (CEDEAR)", assetClass: "cedear" },
-  { symbol: "MSFT", name: "Microsoft (CEDEAR)", assetClass: "cedear" },
-];
+// El mismo tope que aplica el backend a `extra` (MAX_EXTRA_ASSETS): más que
+// eso no se cotizarían y desaparecerían de la tabla sin aviso.
+const MAX_FAVORITES = 20;
 
 const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: "all", label: "Todos" },
@@ -81,7 +37,8 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: "cedear", label: "CEDEAR" },
 ];
 
-const SEARCH_CLASSES: Array<{ value: SearchAssetClass; label: string }> = [
+const SEARCH_CLASSES: Array<{ value: ClassChoice; label: string }> = [
+  { value: "auto", label: "Automática" },
   { value: "crypto", label: "Cripto" },
   { value: "stock", label: "Acción" },
   { value: "etf", label: "ETF" },
@@ -90,14 +47,6 @@ const SEARCH_CLASSES: Array<{ value: SearchAssetClass; label: string }> = [
 
 function assetKey(symbol: string, assetClass: string): string {
   return `${assetClass}:${symbol.toUpperCase()}`;
-}
-
-function normalizeQuery(text: string): string {
-  return text
-    .toUpperCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^A-Z0-9]/g, "");
 }
 
 function isSearchableClass(value: string): value is SearchAssetClass {
@@ -111,13 +60,15 @@ function loadFavorites(): FavoriteAsset[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is FavoriteAsset =>
-        typeof item === "object" &&
-        item !== null &&
-        typeof item.symbol === "string" &&
-        typeof item.assetClass === "string",
-    );
+    return parsed
+      .filter(
+        (item): item is FavoriteAsset =>
+          typeof item === "object" &&
+          item !== null &&
+          typeof item.symbol === "string" &&
+          typeof item.assetClass === "string",
+      )
+      .slice(0, MAX_FAVORITES);
   } catch {
     return [];
   }
@@ -125,7 +76,10 @@ function loadFavorites(): FavoriteAsset[] {
 
 export function MarketScreen() {
   const [searchInput, setSearchInput] = useState("");
-  const [searchClass, setSearchClass] = useState<SearchAssetClass>("stock");
+  const [searchClass, setSearchClass] = useState<ClassChoice>("auto");
+  // El texto ya consultado: mientras el input no cambie, no filtra la tabla.
+  const [submittedText, setSubmittedText] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [activeSearch, setActiveSearch] = useState<{ symbol: string; assetClass: string } | null>(null);
   const [filter, setFilter] = useState<FilterKey>("all");
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -145,23 +99,29 @@ export function MarketScreen() {
     [activeSearch?.symbol, activeSearch?.assetClass],
   );
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+    } catch {
+      // Si localStorage está bloqueado, se mantiene en memoria.
+    }
+  }, [favorites]);
+
   function toggleFavorite(symbol: string, assetClass: string) {
     const key = assetKey(symbol, assetClass);
-    setFavorites((prev) => {
-      const exists = prev.some((f) => assetKey(f.symbol, f.assetClass) === key);
-      const next = exists
-        ? prev.filter((f) => assetKey(f.symbol, f.assetClass) !== key)
-        : [...prev, { symbol: symbol.toUpperCase(), assetClass }];
-      try {
-        window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Si localStorage está bloqueado, se mantiene en memoria.
-      }
-      return next;
-    });
+    if (favoriteKeys.has(key)) {
+      setNotice(null);
+      setFavorites((prev) => prev.filter((f) => assetKey(f.symbol, f.assetClass) !== key));
+    } else if (favorites.length >= MAX_FAVORITES) {
+      setNotice(`Podés tener hasta ${MAX_FAVORITES} favoritos. Quitá uno para agregar ${symbol}.`);
+    } else {
+      setNotice(null);
+      setFavorites((prev) => [...prev, { symbol: symbol.toUpperCase(), assetClass }]);
+    }
   }
 
-  const suggestions = useMemo(() => {
+  // Catálogo más lo que devolvió la API (p. ej. tenencias fuera del catálogo).
+  const knownAssets = useMemo(() => {
     const map = new Map<string, CatalogAsset>();
     for (const item of MARKET_CATALOG) {
       map.set(`${item.assetClass}:${item.symbol}`, item);
@@ -180,22 +140,17 @@ export function MarketScreen() {
       }
     }
 
-    const all = [...map.values()];
-    const q = normalizeQuery(searchInput);
-    if (!q) return all.slice(0, 8);
+    return [...map.values()];
+  }, [data]);
 
-    return all
-      .filter((item) => {
-        if (normalizeQuery(item.symbol).includes(q)) return true;
-        if (normalizeQuery(item.name).includes(q)) return true;
-        return item.aliases?.some((a) => normalizeQuery(a).includes(q)) ?? false;
-      })
-      .slice(0, 8);
-  }, [searchInput, data]);
+  const suggestions = useMemo(() => {
+    const q = normalizeQuery(searchInput);
+    return (q ? knownAssets.filter((item) => matchesQuery(item, q)) : knownAssets).slice(0, 8);
+  }, [searchInput, knownAssets]);
 
   const visibleItems = useMemo(() => {
     if (data.state !== "ready") return [];
-    const q = normalizeQuery(searchInput);
+    const q = searchInput === submittedText ? "" : normalizeQuery(searchInput);
     const catalogByKey = new Map(MARKET_CATALOG.map((c) => [`${c.assetClass}:${c.symbol}`, c]));
 
     const filtered = data.data.items.filter((item) => {
@@ -205,13 +160,11 @@ export function MarketScreen() {
       if (filter !== "all" && filter !== "favorites" && filter !== "portfolio" && item.assetClass !== filter) {
         return false;
       }
-      if (!q || activeSearch) return true;
+      if (!q) return true;
 
       if (normalizeQuery(item.symbol).includes(q)) return true;
       const entry = catalogByKey.get(`${item.assetClass}:${item.symbol}`);
-      if (!entry) return false;
-      if (normalizeQuery(entry.name).includes(q)) return true;
-      return entry.aliases?.some((a) => normalizeQuery(a).includes(q)) ?? false;
+      return entry ? matchesQuery(entry, q) : false;
     });
 
     // Los favoritos siempre aparecen primeros (salvo el resultado recién buscado).
@@ -228,32 +181,47 @@ export function MarketScreen() {
       const bFav = favoriteKeys.has(keyB) ? 0 : 1;
       return aFav - bFav;
     });
-  }, [data, filter, searchInput, activeSearch, favoriteKeys]);
+  }, [data, filter, searchInput, submittedText, activeSearch, favoriteKeys]);
 
   const hasStale = data.state === "ready" && data.data.items.some((i) => i.stale);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     setDropdownOpen(false);
-    const sym = searchInput.trim().toUpperCase();
-    if (!sym) {
+    setNotice(null);
+    if (!searchInput.trim()) {
       setActiveSearch(null);
       return;
     }
+    const target = resolveSearch(searchInput, searchClass, knownAssets);
+    if (!target) {
+      setNotice(`No reconozco "${searchInput.trim()}". Elegí una sugerencia o escribí el ticker (ej. TSLA).`);
+      return;
+    }
+    setSubmittedText(searchInput);
+    search(target);
+  }
+
+  function search(target: { symbol: string; assetClass: string }) {
     setFilter("all");
-    setActiveSearch({ symbol: sym, assetClass: searchClass });
+    // Repetir la misma consulta no cambia las dependencias: se pide de nuevo.
+    if (activeSearch?.symbol === target.symbol && activeSearch.assetClass === target.assetClass) reload();
+    else setActiveSearch(target);
   }
 
   function handleSelectSuggestion(item: CatalogAsset) {
     setSearchInput(item.symbol);
-    setSearchClass(item.assetClass);
-    setFilter("all");
+    setSubmittedText(item.symbol);
+    setSearchClass("auto");
+    setNotice(null);
     setDropdownOpen(false);
-    setActiveSearch({ symbol: item.symbol, assetClass: item.assetClass });
+    search({ symbol: item.symbol, assetClass: item.assetClass });
   }
 
   function clearSearch() {
     setSearchInput("");
+    setSubmittedText("");
+    setNotice(null);
     setActiveSearch(null);
     setDropdownOpen(false);
   }
@@ -307,10 +275,10 @@ export function MarketScreen() {
             >
               {suggestions.map((item) => (
                 <li
-                key={`${item.assetClass}:${item.symbol}`}
-                role="option"
-                aria-selected={activeSearch?.symbol === item.symbol && activeSearch?.assetClass === item.assetClass}
-              >
+                  key={`${item.assetClass}:${item.symbol}`}
+                  role="option"
+                  aria-selected={activeSearch?.symbol === item.symbol && activeSearch?.assetClass === item.assetClass}
+                >
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -336,7 +304,7 @@ export function MarketScreen() {
         <select
           aria-label="Clase de activo"
           value={searchClass}
-          onChange={(e) => setSearchClass(e.target.value as SearchAssetClass)}
+          onChange={(e) => setSearchClass(e.target.value as ClassChoice)}
           className="rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700"
         >
           {SEARCH_CLASSES.map((c) => (
@@ -383,9 +351,15 @@ export function MarketScreen() {
         })}
       </div>
 
+      {notice && (
+        <p role="status" className="mt-4 rounded-md border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800">
+          {notice}
+        </p>
+      )}
+
       {hasStale && (
         <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-          Algunos precios provienen del último valor en cache porque un proveedor no respondió a tiempo.
+          Algunos precios tienen más de 5 minutos: no se pudo obtener uno más nuevo y se muestra el último guardado.
         </p>
       )}
 
@@ -446,7 +420,6 @@ function MarketRow({
       : changeNum > 0
         ? "text-emerald-700 dark:text-emerald-400"
         : "text-red-700 dark:text-red-400";
-  const arrow = changeNum === null || changeNum === 0 ? "" : changeNum > 0 ? "▲ " : "▼ ";
 
   return (
     <tr className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
@@ -476,16 +449,13 @@ function MarketRow({
       <td className="px-3 py-3 text-neutral-600 dark:text-neutral-400">{assetClassLabel(item.assetClass)}</td>
       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
         {item.price && item.currency ? (
-          <>
-            <span className="font-medium">{money(item.price, item.currency)}</span>
-            <span className="ml-1.5 text-xs text-neutral-500">{item.currency}</span>
-          </>
+          <span className="font-medium">{money(item.price, item.currency)}</span>
         ) : (
           <span className="text-xs text-neutral-500">Sin cotización</span>
         )}
       </td>
       <td className={`whitespace-nowrap px-3 py-3 text-right font-medium tabular-nums ${changeColor}`}>
-        {item.changePercent24h !== null ? `${arrow}${percent(item.changePercent24h, true)}` : "—"}
+        {percent(item.changePercent24h, true)}
       </td>
       <td className="whitespace-nowrap px-3 py-3 text-right text-xs text-neutral-500">
         {item.fetchedAt ? (
@@ -493,7 +463,7 @@ function MarketRow({
             {dateTime(item.fetchedAt)}
             {item.stale && (
               <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                Cache
+                Desactualizado
               </span>
             )}
           </span>
