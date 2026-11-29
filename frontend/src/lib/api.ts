@@ -208,6 +208,23 @@ export class ApiError extends Error {
   }
 }
 
+export interface MarketQuote {
+  symbol: string;
+  assetClass: string;
+  price: string | null;
+  currency: string | null;
+  changePercent24h: string | null;
+  source: string | null;
+  fetchedAt: string | null;
+  inPortfolio: boolean;
+  stale: boolean;
+}
+
+export interface MarketResponse {
+  items: MarketQuote[];
+  updatedAt: string;
+}
+
 function baseUrl(): string {
   const url = process.env.NEXT_PUBLIC_API_URL;
   if (!url) throw new Error("Falta NEXT_PUBLIC_API_URL en frontend/.env.local");
@@ -296,4 +313,18 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ csv }),
     }),
+  market: (query?: {
+    symbol?: string;
+    assetClass?: string;
+    extra?: Array<{ symbol: string; assetClass: string }>;
+  }) => {
+    const params = new URLSearchParams();
+    if (query?.symbol) params.set("symbol", query.symbol);
+    if (query?.assetClass) params.set("assetClass", query.assetClass);
+    if (query?.extra?.length) {
+      params.set("extra", query.extra.map((a) => `${a.assetClass}:${a.symbol}`).join(","));
+    }
+    const qs = params.toString();
+    return request<MarketResponse>(qs ? `/market?${qs}` : "/market");
+  },
 };
