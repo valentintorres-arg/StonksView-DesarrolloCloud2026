@@ -22,6 +22,7 @@ export function AppHeader() {
         <NavLink href="/tenencias/">Tenencias</NavLink>
         <NavLink href="/mercado/">Mercado</NavLink>
         <NavLink href="/alertas/">Alertas</NavLink>
+        <NavLink href="/rebalanceo/">Rebalanceo</NavLink>
       </nav>
       <div className="flex items-center gap-2 text-sm sm:gap-4">
         <Link
