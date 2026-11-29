@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PriceRow, PriceStore } from "./dashboard";
-import { DEFAULT_MARKET_ASSETS, getMarket } from "./market";
+import { DEFAULT_MARKET_ASSETS, getMarket, MAX_EXTRA_ASSETS, MAX_REFRESH_PER_REQUEST, REFRESH_RETRY_MS } from "./market";
 import type { HoldingRow, PortfolioRow, PortfolioStore } from "./portfolios";
 
 function fakeStores(portfolios: PortfolioRow[], holdingsByPortfolio: Record<string, HoldingRow[]>, prices: PriceRow[]) {
@@ -190,5 +190,81 @@ describe("getMarket", () => {
 
     const pltr = outcome.body.items.find((i) => i.symbol === "PLTR" && i.assetClass === "stock");
     expect(pltr).toMatchObject({ price: "65.4", changePercent24h: "4.2" });
+  });
+
+  async function items(input: Parameters<typeof getMarket>[0], prices: PriceRow[] = []) {
+    const { store, priceStore } = fakeStores([], {}, prices);
+    const outcome = await getMarket(input, store, priceStore, vi.fn(), undefined, () => NOW);
+    if (outcome.status !== 200) throw new Error(`status ${outcome.status}`);
+    return outcome.body.items;
+  }
+
+  const extras = (count: number) => Array.from({ length: count }, (_, i) => `stock:X${i}`);
+
+  it(`corta los activos extra en ${MAX_EXTRA_ASSETS}`, async () => {
+    const result = await items({ extra: extras(MAX_EXTRA_ASSETS + 5).join(",") });
+    expect(result).toHaveLength(DEFAULT_MARKET_ASSETS.length + MAX_EXTRA_ASSETS);
+  });
+
+  it("los extra repetidos no se duplican ni gastan cupo", async () => {
+    const list = extras(MAX_EXTRA_ASSETS);
+    const result = await items({ extra: ["stock:X0", "STOCK:x0", ...list].join(",") });
+    expect(result).toHaveLength(DEFAULT_MARKET_ASSETS.length + MAX_EXTRA_ASSETS);
+  });
+
+  it("rechaza un símbolo con assetClass vacío", async () => {
+    const { store, priceStore } = fakeStores([], {}, []);
+    const outcome = await getMarket({ symbol: "AMD", assetClass: "" }, store, priceStore, vi.fn(), undefined, () => NOW);
+    expect(outcome.status).toBe(400);
+  });
+
+  it("no marca como vencida una carga manual vieja", async () => {
+    const result = await items({}, [
+      {
+        symbol: "BTC",
+        asset_class: "crypto",
+        source: "manual",
+        price: "1",
+        currency: "USD",
+        change_percent_24h: null,
+        fetched_at: "2026-11-01T00:00:00.000Z",
+      },
+    ]);
+    expect(result.find((i) => i.symbol === "BTC")).toMatchObject({ price: "1", stale: false });
+  });
+
+  it("limita cuántos activos pide afuera por request, con lo buscado primero", async () => {
+    const { store, priceStore } = fakeStores([], {}, []);
+    const refresh = vi.fn(async (_assets: { symbol: string }[], cached: PriceRow[]) => cached);
+
+    await getMarket(
+      { symbol: "AMD", assetClass: "stock", extra: extras(MAX_EXTRA_ASSETS).join(",") },
+      store,
+      priceStore,
+      vi.fn(),
+      refresh,
+      () => NOW,
+      new Map(),
+    );
+
+    const requested = refresh.mock.calls[0]![0];
+    expect(requested).toHaveLength(MAX_REFRESH_PER_REQUEST);
+    expect(requested[0]).toMatchObject({ symbol: "AMD" });
+    expect(requested[1]).toMatchObject({ symbol: "X0" });
+  });
+
+  it("no vuelve a pedir enseguida lo que no se pudo obtener", async () => {
+    const { store, priceStore } = fakeStores([], {}, []);
+    const refresh = vi.fn(async (_assets: unknown[], cached: PriceRow[]) => cached);
+    const misses = new Map<string, number>();
+    const at = (ms: number) => () => new Date(NOW.getTime() + ms);
+    const call = (ms: number) => getMarket({}, store, priceStore, vi.fn(), refresh, at(ms), misses);
+
+    await call(0);
+    await call(1_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await call(REFRESH_RETRY_MS);
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });

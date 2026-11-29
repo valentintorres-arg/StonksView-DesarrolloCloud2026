@@ -4,7 +4,9 @@
 // y el mapeo de errores viven en core/portfolios y core/dashboard.
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
+import { type CsvImportStore, importHoldingsCsv } from "../core/csv-import";
 import { getDashboard, type PriceStore } from "../core/dashboard";
+import { getMarket } from "../core/market";
 import {
   createHolding,
   createPortfolio,
@@ -15,14 +17,12 @@ import {
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
-import { type CsvImportStore, importHoldingsCsv } from "../core/csv-import";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import { supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
 import { supabaseForUser } from "./supabase";
-import { getMarket } from "../core/market";
 
 // El refresco de precios vencidos (tarea 4.4) es opcional para los tests.
 export interface Stores extends PriceRefreshDeps {
@@ -40,7 +40,7 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/metrics",
   "PATCH /holdings/{holdingId}",
   "DELETE /holdings/{holdingId}",
-  "GET /market"
+  "GET /market",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {

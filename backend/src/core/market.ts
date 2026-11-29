@@ -29,6 +29,17 @@ export const DEFAULT_MARKET_ASSETS: readonly Asset[] = [
   { symbol: "KO", assetClass: "cedear" },
 ];
 
+// Tope de activos extra (favoritos) por pedido. El frontend usa el mismo.
+export const MAX_EXTRA_ASSETS = 20;
+// Topes para no gastar el límite de CoinGecko/Yahoo, que comparten todos los
+// usuarios: cuántos activos se piden afuera por request, y cuánto se espera
+// antes de volver a pedir uno que no se pudo obtener.
+export const MAX_REFRESH_PER_REQUEST = 30;
+export const REFRESH_RETRY_MS = 60_000;
+
+// Por contenedor de Lambda: activo → cuándo falló su último refresco.
+const recentMisses = new Map<string, number>();
+
 export interface MarketQuote {
   symbol: string;
   assetClass: string;
@@ -74,6 +85,7 @@ export async function getMarket(
   onError: (error: unknown) => void,
   refresh?: (assets: Asset[], cached: PriceRow[]) => Promise<PriceRow[]>,
   now: () => Date = () => new Date(),
+  misses: Map<string, number> = recentMisses,
 ): Promise<Outcome<MarketResult>> {
   const normalizedInput = {
     symbol: typeof input.symbol === "string" && input.symbol.trim() !== "" ? input.symbol : undefined,
@@ -117,7 +129,8 @@ export async function getMarket(
       }
     }
 
-    for (const extraAsset of parseExtraAssets(input.extra)) {
+    const extraAssets = parseExtraAssets(input.extra);
+    for (const extraAsset of extraAssets) {
       const key = assetKey(extraAsset);
       if (!assetsMap.has(key)) assetsMap.set(key, extraAsset);
     }
@@ -137,14 +150,42 @@ export async function getMarket(
     const cached = symbols.length ? await prices.pricesFor(symbols) : { data: [], error: null };
     if (cached.error) return mapRpcError(cached.error, MESSAGES, onError);
 
-    const rows = refresh && assets.length ? await refresh(assets, cached.data) : cached.data;
-    const latest = latestByAsset(rows);
     const referenceNow = now();
+    let rows = cached.data;
+    if (refresh) {
+      // Prioridad: lo buscado, favoritos, cartera y por último la lista base.
+      const priority = [
+        ...(searchedKey ? [searchedKey] : []),
+        ...extraAssets.map(assetKey),
+        ...portfolioKeys,
+        ...assetsMap.keys(),
+      ];
+      const before = latestByAsset(cached.data);
+      const pending = [...new Set(priority)]
+        .filter((key) => !isFresh(before.get(key), referenceNow))
+        .filter((key) => referenceNow.getTime() - (misses.get(key) ?? -Infinity) >= REFRESH_RETRY_MS)
+        .slice(0, MAX_REFRESH_PER_REQUEST);
+
+      if (pending.length) {
+        rows = await refresh(
+          pending.map((key) => assetsMap.get(key)!),
+          cached.data,
+        );
+        const after = latestByAsset(rows);
+        for (const key of pending) {
+          if (isFresh(after.get(key), referenceNow)) misses.delete(key);
+          else misses.set(key, referenceNow.getTime());
+        }
+      }
+    }
+    const latest = latestByAsset(rows);
 
     const items: MarketQuote[] = assets.map((asset) => {
       const key = assetKey(asset);
       const row = latest.get(key);
-      const stale = row ? referenceNow.getTime() - Date.parse(row.fetched_at) >= PRICE_TTL_MS : false;
+      // Vencido según su antigüedad. Una carga manual no "vence": es el
+      // respaldo para lo que ningún proveedor cubre.
+      const stale = row !== undefined && row.source !== "manual" && !isFresh(row, referenceNow);
 
       return {
         symbol: asset.symbol,
@@ -182,6 +223,10 @@ export async function getMarket(
   }
 }
 
+function isFresh(row: PriceRow | undefined, now: Date): boolean {
+  return row !== undefined && now.getTime() - Date.parse(row.fetched_at) < PRICE_TTL_MS;
+}
+
 function assetKey(asset: Asset): string {
   return `${asset.assetClass}:${asset.symbol.toUpperCase()}`;
 }
@@ -202,14 +247,15 @@ const VALID_EXTRA_CLASSES = new Set(["crypto", "stock", "etf", "cedear"]);
 
 function parseExtraAssets(raw: unknown): Asset[] {
   if (typeof raw !== "string" || !raw.trim()) return [];
-  const result: Asset[] = [];
+  const result = new Map<string, Asset>();
   for (const entry of raw.split(",")) {
-    if (result.length >= 20) break;
+    // Los repetidos no gastan cupo.
+    if (result.size >= MAX_EXTRA_ASSETS) break;
     const [rawClass, rawSymbol] = entry.trim().split(":");
     const assetClass = rawClass?.trim().toLowerCase();
     const symbol = rawSymbol?.trim().toUpperCase();
     if (!assetClass || !symbol || !VALID_EXTRA_CLASSES.has(assetClass) || symbol.length > 20) continue;
-    result.push({ symbol, assetClass });
+    result.set(assetKey({ symbol, assetClass }), { symbol, assetClass });
   }
-  return result;
+  return [...result.values()];
 }
