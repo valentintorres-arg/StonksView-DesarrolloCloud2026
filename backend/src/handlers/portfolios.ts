@@ -4,7 +4,9 @@
 // y el mapeo de errores viven en core/portfolios y core/dashboard.
 
 import type { APIGatewayProxyEventV2, APIGatewayProxyHandlerV2, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
+import { type CsvImportStore, importHoldingsCsv } from "../core/csv-import";
 import { getDashboard, type PriceStore } from "../core/dashboard";
+import { getMarket } from "../core/market";
 import {
   createHolding,
   createPortfolio,
@@ -15,7 +17,6 @@ import {
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
-import { type CsvImportStore, importHoldingsCsv } from "../core/csv-import";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import { supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
@@ -39,6 +40,7 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/metrics",
   "PATCH /holdings/{holdingId}",
   "DELETE /holdings/{holdingId}",
+  "GET /market",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -71,6 +73,14 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return deleteHolding(params.holdingId, store, onError);
     case "POST /portfolios/{portfolioId}/holdings/import":
       return importHoldingsCsv(params.portfolioId, body, store as CsvImportStore, onError);
+    case "GET /market":
+      return getMarket(
+        { symbol: query.symbol, assetClass: query.assetClass, extra: query.extra },
+        store,
+        stores.prices,
+        onError,
+        refresh,
+      );
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
