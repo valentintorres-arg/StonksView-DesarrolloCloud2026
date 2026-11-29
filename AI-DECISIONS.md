@@ -354,3 +354,11 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 - **Código / Arquitectura generada:** Los permisos `events:*` necesarios, acotados a reglas `stonksview-*`, quedaron en el comentario de `deploy.yml` y en el checklist de deploy del readme.
 - **Validación y Corrección Humana:** La IA no modificó IAM: la policy la actualiza un integrante con un usuario administrador. El log solo nombraba `events:DescribeRule`; el resto son las acciones que CloudFormation usa sobre una regla y todavía no se probaron con un deploy real.
 
+---
+
+## 29/11/2026 — Claves VAPID en el deploy (tarea 4.5, issue #35)
+- **Problema abordado:** `template.yaml` declara los parámetros VAPID y la pantalla de alertas usa `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, pero `deploy.yml` no pasaba ninguno: en AWS no habría notificaciones.
+- **Prompt / Herramienta utilizada:** Claude Code; lo detectó revisando el log del deploy y se le pidió pasar las claves.
+- **Código / Arquitectura generada:** `deploy.yml` pasa `VapidPublicKey` y `VapidPrivateKey` a SAM solo si están las dos (si no, deja un aviso en el run), `VapidSubject` si existe, y la clave pública al build del frontend. La pública y el contacto son variables; la privada, secret del environment `production`. Documentado en el readme y en `frontend/.env.example`.
+- **Validación y Corrección Humana:** Se simuló el armado de parámetros con el par completo, con una sola clave y sin claves. La IA no generó ni vio claves: las carga un integrante. Falta probar una notificación real en AWS.
+

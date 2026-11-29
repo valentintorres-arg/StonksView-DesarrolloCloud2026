@@ -32,6 +32,9 @@ name: Deploy
 # PutTargets, RemoveTargets, ListTargetsByRule, ListTagsForResource,
 # TagResource y UntagResource sobre
 # arn:aws:events:us-east-2:<cuenta>:rule/stonksview-*.
+# Web Push (tarea 4.5): VAPID_PUBLIC_KEY es variable (va a la Lambda y al build
+# del frontend), VAPID_PRIVATE_KEY es secret de production y VAPID_SUBJECT es
+# variable opcional (mailto: o URL). Sin el par, no se envían notificaciones.
 # Artefactos de SAM: en lugar de --resolve-s3 (que crea el stack y el bucket
 # aws-sam-cli-managed-default, fuera del prefijo que permite la policy) se usa
 # el bucket stonksview-sam-artifacts-<cuenta>-<región>, que el job crea si no
@@ -124,6 +127,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
           # sam build corre `npm ci` en paralelo para cada Lambda: con tantas
           # descargas, un corte de red (ECONNRESET) tumbaba el deploy.
           NPM_CONFIG_FETCH_RETRIES: "5"
@@ -136,6 +142,13 @@ jobs:
           [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && params+=("SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY")
           [ -n "$GROQ_API_KEY" ] && params+=("GroqApiKey=$GROQ_API_KEY")
           [ -n "$ALARM_EMAIL" ] && params+=("AlarmEmail=$ALARM_EMAIL")
+          # Web Push necesita el par completo: con una sola clave no firma nada.
+          if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then
+            params+=("VapidPublicKey=$VAPID_PUBLIC_KEY" "VapidPrivateKey=$VAPID_PRIVATE_KEY")
+          else
+            echo "::warning::Sin VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY las alertas no envían notificaciones"
+          fi
+          [ -n "$VAPID_SUBJECT" ] && params+=("VapidSubject=$VAPID_SUBJECT")
 
           sam build
           sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
@@ -172,6 +185,7 @@ jobs:
           NEXT_PUBLIC_API_URL: ${{ steps.api.outputs.url }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
       - name: Publish to S3 and invalidate CloudFront
         run: |
           aws s3 sync frontend/out "s3://${{ vars.S3_BUCKET }}" --delete
