@@ -82,6 +82,10 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
           {pricesAsOf ? `Precios al ${dateTime(pricesAsOf)}` : "Sin precios cargados"} ·{" "}
           <Link href="/tenencias/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Ver tenencias
+          </Link>{" "}
+          ·{" "}
+          <Link href="/rebalanceo/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Rebalancear
           </Link>
         </p>
       </div>
