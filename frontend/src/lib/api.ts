@@ -159,6 +159,38 @@ export interface TransferResult {
   relocated: boolean;
 }
 
+// Venta con costo base FIFO/LIFO (POST /sales, tarea 1.8). Montos como
+// string decimal exacto.
+export interface SaleRequest {
+  portfolioId: string;
+  symbol: string;
+  assetClass: string;
+  quantity: string;
+  salePrice: string;
+  method: "fifo" | "lifo";
+  soldAt?: string;
+  sourceName?: string;
+}
+
+export interface SaleResult {
+  saleId: string;
+  quantity: string;
+  salePrice: string;
+  proceeds: string;
+  costBasis: string;
+  realizedGain: string;
+  method: "fifo" | "lifo";
+  lotsConsumed: Array<{
+    holdingId: string;
+    sourceName: string;
+    acquiredAt: string | null;
+    quantity: string;
+    unitCost: string;
+    fee: string;
+    cost: string;
+  }>;
+}
+
 // Insight con IA (tarea 4.2). `text` es null cuando no está disponible.
 export interface Insight {
   id: string | null;
@@ -296,6 +328,7 @@ export const api = {
     request<void>(`/holdings/${encodeURIComponent(holdingId)}`, { method: "DELETE" }),
   createTransfer: (transfer: TransferRequest) =>
     request<TransferResult>("/transfers", { method: "POST", body: JSON.stringify(transfer) }),
+  createSale: (sale: SaleRequest) => request<SaleResult>("/sales", { method: "POST", body: JSON.stringify(sale) }),
   dashboard: (portfolioId: string) => request<Dashboard>(`/portfolios/${encodeURIComponent(portfolioId)}/metrics`),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
