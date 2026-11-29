@@ -57,6 +57,21 @@ export interface SourceBreakdown extends Breakdown {
   lots: number;
 }
 
+export interface SourceTypeBreakdown extends Breakdown {
+  sourceType: string;
+  sources: number;
+  lots: number;
+}
+
+export interface CustodyExposure extends Breakdown {
+  sources: number;
+}
+
+export interface CustodySummary {
+  selfCustody: CustodyExposure;
+  thirdParty: CustodyExposure;
+}
+
 export interface AssetClassBreakdown extends Breakdown {
   assetClass: string;
   lots: number;
@@ -101,6 +116,8 @@ export interface Dashboard {
     valuedLots: number;
     unpricedHoldings: Array<{ id: string; symbol: string; assetClass: string }>;
     bySource: SourceBreakdown[];
+    bySourceType: SourceTypeBreakdown[];
+    custody: CustodySummary;
     byAssetClass: AssetClassBreakdown[];
     bySymbol: SymbolBreakdown[];
     unrealizedGain: {
