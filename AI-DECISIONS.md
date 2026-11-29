@@ -337,3 +337,12 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole arreglar la PR abierta a partir del comentario de review.
 - **Código / Arquitectura generada:** La resolución del texto pasó a `frontend/src/lib/market-search.ts` (símbolo, nombre o alias contra el catálogo; si no se reconoce, avisa) con clase "Automática" por defecto; favoritos con el mismo tope de 20 que el backend; arreglos del filtro y de la consulta repetida. En `core/market.ts`: extras sin duplicados, las cargas manuales no se marcan vencidas, como máximo 30 activos refrescados por request (primero lo buscado, favoritos y cartera) y 60 s de espera antes de reintentar uno que falló.
 - **Validación y Corrección Humana:** El texto del aviso ahora dice lo que se sabe (el precio tiene más de 5 minutos y no se obtuvo otro), no que un proveedor falló. La espera de reintento vive en memoria de cada Lambda, así que reduce las llamadas pero no es un límite global; un límite por usuario necesitaría guardar estado y queda pendiente.
+
+---
+
+## 29/11/2026 — Reintentos de npm en el build de SAM
+- **Problema abordado:** El deploy del PR #79 falló en `sam build` con `npm error code ECONNRESET`: un corte de red mientras `npm ci` descargaba dependencias para alguna de las Lambdas.
+- **Prompt / Herramienta utilizada:** Claude Code, pasándole el log del paso que falló y pidiéndole agregar reintentos.
+- **Código / Arquitectura generada:** `NPM_CONFIG_FETCH_RETRIES=5` (el default de npm es 2) en el paso de `sam build` de `deploy.yml` y de `ci.yml`.
+- **Validación y Corrección Humana:** Antes de ver el log la IA supuso que faltaban permisos de EventBridge para las alertas; el log mostró que era solo un error de red y se descartó tocar la policy. Se verificó que npm toma la variable y que los YAML son válidos. Reduce la probabilidad de falla, no la elimina: ante un corte prolongado hay que volver a correr el job.
+
