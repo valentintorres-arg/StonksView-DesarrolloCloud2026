@@ -88,7 +88,7 @@ export function supabasePriceStore(client: SupabaseClient): PriceStore {
     async pricesFor(symbols) {
       const response = await client
         .from("price_cache")
-        .select("symbol, asset_class, source, price::text, currency, fetched_at")
+        .select("symbol, asset_class, source, price::text, currency, change_percent_24h::text, fetched_at")
         .in("symbol", symbols);
       return result<PriceRow[]>(response as Response<PriceRow[]>, []);
     },

@@ -22,6 +22,7 @@ import { supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
 import { supabaseForUser } from "./supabase";
+import { getMarket } from "../core/market";
 
 // El refresco de precios vencidos (tarea 4.4) es opcional para los tests.
 export interface Stores extends PriceRefreshDeps {
@@ -39,6 +40,7 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/metrics",
   "PATCH /holdings/{holdingId}",
   "DELETE /holdings/{holdingId}",
+  "GET /market"
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -71,6 +73,14 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return deleteHolding(params.holdingId, store, onError);
     case "POST /portfolios/{portfolioId}/holdings/import":
       return importHoldingsCsv(params.portfolioId, body, store as CsvImportStore, onError);
+    case "GET /market":
+      return getMarket(
+        { symbol: query.symbol, assetClass: query.assetClass, extra: query.extra },
+        store,
+        stores.prices,
+        onError,
+        refresh,
+      );
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
