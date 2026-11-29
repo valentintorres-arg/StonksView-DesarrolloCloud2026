@@ -146,6 +146,20 @@ Cada merge a `main` corre el workflow `Deploy` (`.github/workflows/deploy.yml`):
 - Distribución de CloudFront con ese bucket como origen (Origin Access Control, bucket sin acceso público).
 - La CloudFront Function de `infra/cloudfront/rewrite-index.js` asociada a la distribución en *viewer request* (runtime `cloudfront-js-2.0`). Sin ella, recargar en `/login` da error.
 - Permisos de la policy `StonksViewGitHubDeploy`: además de lo que ya tiene, el job crea el bucket de artefactos de SAM `stonksview-sam-artifacts-<cuenta>-us-east-2` (`s3:CreateBucket`, `s3:PutBucketPublicAccessBlock`, `s3:ListBucket`, `s3:PutObject`, `s3:GetObject`) y necesita los permisos de CloudWatch y SNS que lista el comentario de `deploy.yml`.
+- Permisos de EventBridge en la misma policy, para la tarea programada de las alertas (sin ellos el stack hace rollback con `AccessDenied` en `events:DescribeRule`). Agregar a `Statement`, reemplazando `<cuenta>`:
+
+  ```json
+  {
+    "Sid": "EventBridgeAlertsSchedule",
+    "Effect": "Allow",
+    "Action": [
+      "events:DescribeRule", "events:PutRule", "events:DeleteRule",
+      "events:PutTargets", "events:RemoveTargets", "events:ListTargetsByRule",
+      "events:ListTagsForResource", "events:TagResource", "events:UntagResource"
+    ],
+    "Resource": "arn:aws:events:us-east-2:<cuenta>:rule/stonksview-*"
+  }
+  ```
 
 **2. En GitHub** (variables del repo):
 
@@ -163,6 +177,16 @@ Secrets del environment `production` (opcionales para el primer deploy):
 gh secret set SUPABASE_SERVICE_ROLE_KEY --env production   # sin ella, no se cachean precios
 gh secret set GROQ_API_KEY --env production                # sin ella, el insight responde no_disponible
 ```
+
+Para las notificaciones de las alertas (Web Push), generar un par una sola vez con `npx web-push generate-vapid-keys` y cargarlo:
+
+```bash
+gh variable set VAPID_PUBLIC_KEY                           # la usan la Lambda y el frontend
+gh secret set VAPID_PRIVATE_KEY --env production
+gh variable set VAPID_SUBJECT --body "mailto:..."          # opcional
+```
+
+Cambiar el par invalida las suscripciones ya registradas.
 
 **3. En Supabase:** Authentication → URL Configuration → *Site URL* y *Redirect URLs* con la `FRONTEND_URL`. Si no, el mail de confirmación del registro lleva a `localhost`.
 

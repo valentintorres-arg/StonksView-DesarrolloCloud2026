@@ -61,6 +61,9 @@ jobs:
           use-installer: true
       - run: sam validate --lint
       - run: sam build
+        env:
+          # Mismos reintentos que en deploy.yml ante cortes de red de npm.
+          NPM_CONFIG_FETCH_RETRIES: "5"
 
   prisma:
     name: Prisma (validate schema)

@@ -337,3 +337,28 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole arreglar la PR abierta a partir del comentario de review.
 - **Código / Arquitectura generada:** La resolución del texto pasó a `frontend/src/lib/market-search.ts` (símbolo, nombre o alias contra el catálogo; si no se reconoce, avisa) con clase "Automática" por defecto; favoritos con el mismo tope de 20 que el backend; arreglos del filtro y de la consulta repetida. En `core/market.ts`: extras sin duplicados, las cargas manuales no se marcan vencidas, como máximo 30 activos refrescados por request (primero lo buscado, favoritos y cartera) y 60 s de espera antes de reintentar uno que falló.
 - **Validación y Corrección Humana:** El texto del aviso ahora dice lo que se sabe (el precio tiene más de 5 minutos y no se obtuvo otro), no que un proveedor falló. La espera de reintento vive en memoria de cada Lambda, así que reduce las llamadas pero no es un límite global; un límite por usuario necesitaría guardar estado y queda pendiente.
+
+---
+
+## 29/11/2026 — Reintentos de npm en el build de SAM
+- **Problema abordado:** El deploy del PR #79 falló en `sam build` con `npm error code ECONNRESET`: un corte de red mientras `npm ci` descargaba dependencias para alguna de las Lambdas.
+- **Prompt / Herramienta utilizada:** Claude Code, pasándole el log del paso que falló y pidiéndole agregar reintentos.
+- **Código / Arquitectura generada:** `NPM_CONFIG_FETCH_RETRIES=5` (el default de npm es 2) en el paso de `sam build` de `deploy.yml` y de `ci.yml`.
+- **Validación y Corrección Humana:** Antes de ver el log la IA supuso que faltaban permisos de EventBridge para las alertas; el log mostró que era solo un error de red y se descartó tocar la policy. Se verificó que npm toma la variable y que los YAML son válidos. Reduce la probabilidad de falla, no la elimina: ante un corte prolongado hay que volver a correr el job.
+
+---
+
+## 29/11/2026 — Permisos de EventBridge para el deploy de las alertas
+- **Problema abordado:** El deploy del PR #80 falló en CloudFormation: `github-actions-deploy` no tenía `events:DescribeRule` para crear la regla programada de `CheckAlertsFunction` (tarea 4.5). El stack volvió a la versión anterior.
+- **Prompt / Herramienta utilizada:** Claude Code, pasándole el log del deploy y pidiéndole anotar los permisos.
+- **Código / Arquitectura generada:** Los permisos `events:*` necesarios, acotados a reglas `stonksview-*`, quedaron en el comentario de `deploy.yml` y en el checklist de deploy del readme.
+- **Validación y Corrección Humana:** La IA no modificó IAM: la policy la actualiza un integrante con un usuario administrador. El log solo nombraba `events:DescribeRule`; el resto son las acciones que CloudFormation usa sobre una regla y todavía no se probaron con un deploy real.
+
+---
+
+## 29/11/2026 — Claves VAPID en el deploy (tarea 4.5, issue #35)
+- **Problema abordado:** `template.yaml` declara los parámetros VAPID y la pantalla de alertas usa `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, pero `deploy.yml` no pasaba ninguno: en AWS no habría notificaciones.
+- **Prompt / Herramienta utilizada:** Claude Code; lo detectó revisando el log del deploy y se le pidió pasar las claves.
+- **Código / Arquitectura generada:** `deploy.yml` pasa `VapidPublicKey` y `VapidPrivateKey` a SAM solo si están las dos (si no, deja un aviso en el run), `VapidSubject` si existe, y la clave pública al build del frontend. La pública y el contacto son variables; la privada, secret del environment `production`. Documentado en el readme y en `frontend/.env.example`.
+- **Validación y Corrección Humana:** Se simuló el armado de parámetros con el par completo, con una sola clave y sin claves. La IA no generó ni vio claves: las carga un integrante. Falta probar una notificación real en AWS.
+
