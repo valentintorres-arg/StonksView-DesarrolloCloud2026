@@ -18,7 +18,7 @@ const EMPTY: Shocks = { byClass: {}, byAsset: {} };
 
 export function StressTestScreen() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <h1 className="text-2xl font-bold">Prueba de estrés</h1>
       <p className="mt-1 text-sm text-neutral-500">
         ¿Qué pasa con tu patrimonio si el mercado se mueve? Elegí un escenario o cargá tus propios porcentajes. Es una

@@ -21,7 +21,7 @@ import { useLoad } from "@/lib/use-load";
 export function SourcesScreen() {
   const selected = useSearchParams().get("sede");
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <PortfolioGate>
         {(portfolio) => <SourcesData key={portfolio.id} portfolioId={portfolio.id} selected={selected} />}
       </PortfolioGate>
@@ -154,11 +154,11 @@ function SourceDetail({ data, name }: { data: Dashboard; name: string }) {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <section aria-labelledby="source-total" className="rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">
+        <section aria-labelledby="source-total" className="@container rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">
           <h2 id="source-total" className="text-sm font-medium text-neutral-500">
             Valor en la sede
           </h2>
-          <p className="mt-2 whitespace-nowrap text-[clamp(1.5rem,7vw,2rem)] font-bold tracking-tight tabular-nums">
+          <p className="mt-2 whitespace-nowrap text-[clamp(1.125rem,11cqi,2rem)] font-bold tracking-tight tabular-nums">
             {money(source?.value ?? String(total), currency)}
           </p>
 

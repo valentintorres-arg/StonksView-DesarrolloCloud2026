@@ -15,7 +15,7 @@ function Loading() {
     <div className="flex min-h-screen flex-col" role="status">
       <span className="sr-only">Cargando…</span>
       <div aria-hidden className="h-14 border-b border-neutral-200 bg-surface dark:border-neutral-800">
-        <div className="mx-auto flex h-full max-w-7xl items-center gap-6 px-4 sm:px-6">
+        <div className="mx-auto flex h-full items-center gap-6 px-4 sm:px-6 lg:px-10">
           <Skeleton className="h-5 w-28" />
           <Skeleton className="hidden h-4 w-64 md:block" />
           <Skeleton className="ml-auto h-8 w-8 rounded-full" />

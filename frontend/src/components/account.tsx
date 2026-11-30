@@ -75,7 +75,7 @@ export function AccountScreen() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <h1 className="text-2xl font-bold">Mi cuenta</h1>
       <p className="mt-1 text-sm text-neutral-500">{email}</p>
 

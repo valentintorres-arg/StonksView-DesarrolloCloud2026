@@ -292,7 +292,7 @@ export function SavingsGoalSection({
 // dashboard): carga el patrimonio actual del portfolio y muestra la meta.
 export function SavingsGoalScreen() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <h1 className="text-2xl font-bold">Objetivo de ahorro</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Definí cuánto querés alcanzar y para cuándo, y seguí si vas en ritmo según la evolución de tu patrimonio.

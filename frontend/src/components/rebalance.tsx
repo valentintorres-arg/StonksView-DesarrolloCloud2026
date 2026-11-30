@@ -66,7 +66,7 @@ export function RebalanceScreen() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       {portfolios.data.length > 1 && (
         <label className="mb-6 flex items-center gap-3 text-sm">
           <span className="text-neutral-500">Portfolio</span>

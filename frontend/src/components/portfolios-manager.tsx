@@ -21,7 +21,7 @@ export function PortfoliosManager() {
   const [portfolios, setPortfolios, reload] = useLoad(api.listPortfolios, []);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <BackLink href="/" label="Dashboard" />
       <h1 className="mt-3 text-2xl font-bold">Portfolios</h1>
       <p className="mt-1 text-sm text-neutral-500">Creá, renombrá o borrá tus portfolios.</p>

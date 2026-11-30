@@ -29,7 +29,7 @@ import { PlusIcon } from "@/components/icons";
 
 export function HoldingsScreen() {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Tenencias</h1>
         <div className="flex flex-wrap gap-2">

@@ -26,7 +26,7 @@ import { BackLink } from "@/components/back-link";
 export function TransferScreen() {
   const preselected = useSearchParams().get("id");
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Transferir entre sedes</h1>
       <p className="mt-1 text-sm text-neutral-500">
