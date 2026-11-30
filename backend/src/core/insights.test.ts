@@ -102,7 +102,10 @@ describe("generateInsight", () => {
     const outcome = await generateInsight(P, d);
 
     expect(outcome).toMatchObject({ status: 201, body: { state: "no_disponible", text: null } });
-    expect(d.insights.insert).toHaveBeenCalledWith(expect.objectContaining({ estado: "no_disponible", respuesta_texto: null }));
+    // Se guarda el motivo para diagnosticar; al usuario no le llega (text: null).
+    expect(d.insights.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ estado: "no_disponible", respuesta_texto: "[error] Error: timeout" }),
+    );
     expect(d.onError).toHaveBeenCalled();
   });
 

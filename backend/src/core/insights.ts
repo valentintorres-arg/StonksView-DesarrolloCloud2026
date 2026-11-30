@@ -120,6 +120,11 @@ export async function generateInsight(portfolioId: unknown, deps: InsightDeps): 
         else deps.onError(new Error(`Insight descartado: números fuera del contexto (${unknown.join(", ")})`));
       } catch (error) {
         deps.onError(error);
+        // Se guarda el motivo (sin claves: el cliente no incluye la API key
+        // en sus errores) para diagnosticar sin acceso a CloudWatch. Nunca
+        // llega al usuario: toInsight solo devuelve el texto si es ok.
+        const reason = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        text = `[error] ${reason}`.slice(0, 500);
       }
     }
 
