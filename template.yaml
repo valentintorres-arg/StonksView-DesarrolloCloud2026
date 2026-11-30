@@ -378,6 +378,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/insights/latest
             Method: GET
+        PortfolioChat:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/chat
+            Method: POST
         ListInsights:
           Type: HttpApi
           Properties:

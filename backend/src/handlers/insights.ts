@@ -3,13 +3,14 @@
 // puede tardar hasta 10 s) y es la única que recibe GROQ_API_KEY.
 
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
+import { askPortfolio } from "../core/chat";
 import { generateInsight, type InsightStore, latestInsight, listInsights, type Llm } from "../core/insights";
 import type { Outcome } from "../core/rpc";
-import { llmFromEnv } from "./groq";
+import { llmFromEnv, llmFromOverride, parseLlmOverride } from "./groq";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import { supabaseInsightStore } from "./insight-store";
-import { supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
+import { supabaseOperationsStore, supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher } from "./price-refresh";
 import type { Stores } from "./portfolios";
 import { NO_STORE, readAuthenticatedJson } from "./request";
@@ -23,6 +24,7 @@ export const ROUTES = [
   "POST /portfolios/{portfolioId}/insights",
   "GET /portfolios/{portfolioId}/insights/latest",
   "GET /portfolios/{portfolioId}/insights",
+  "POST /portfolios/{portfolioId}/chat",
 ] as const;
 
 export function createHandler(storesFor: (token: string) => InsightStores, llm: Llm | null): APIGatewayProxyHandlerV2 {
@@ -33,6 +35,9 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
     const stores = storesFor(request.token);
     const onError = (error: unknown) => console.error(`${event.routeKey} falló`, error);
     const portfolioId = event.pathParameters?.portfolioId;
+    // Modelo elegido por el usuario (opcional): se usa solo para este pedido.
+    const { llm: override, ...body } = (request.body && typeof request.body === "object" ? request.body : {}) as Record<string, unknown>;
+    const requestLlm = llmFromOverride(parseLlmOverride(override)) ?? llm;
     let outcome: Outcome<unknown>;
 
     switch (event.routeKey) {
@@ -42,7 +47,7 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
           prices: stores.prices,
           refresh: priceRefresher(stores),
           insights: stores.insights,
-          llm,
+          llm: requestLlm,
           onError,
         });
         break;
@@ -51,6 +56,19 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
         break;
       case "GET /portfolios/{portfolioId}/insights":
         outcome = await listInsights(portfolioId, stores.portfolios, stores.insights, onError);
+        break;
+      // Chat con IA sobre el portfolio (tarea 5.18).
+      case "POST /portfolios/{portfolioId}/chat":
+        outcome = stores.operations
+          ? await askPortfolio(portfolioId, body, {
+              portfolios: stores.portfolios,
+              prices: stores.prices,
+              refresh: priceRefresher(stores),
+              operations: stores.operations,
+              llm: requestLlm,
+              onError,
+            })
+          : { status: 500, body: { error: "internal_error", message: "El chat no está disponible" } };
         break;
       default:
         outcome = { status: 404, body: { error: "not_found", message: "Ruta inexistente" } };
@@ -70,6 +88,7 @@ export const handler = withRequestLog(
       prices: supabasePriceStore(client),
       ...priceDeps,
       insights: supabaseInsightStore(client),
+      operations: supabaseOperationsStore(client),
     };
   }, llmFromEnv()),
 );
