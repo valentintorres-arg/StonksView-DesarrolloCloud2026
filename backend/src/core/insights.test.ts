@@ -65,7 +65,7 @@ function deps(overrides: { holdings?: HoldingRow[]; used?: number; llm?: (() => 
     latest: vi.fn(async () => ({ data: null, error: null })),
     list: vi.fn(async () => ({ data: [], error: null })),
   };
-  const llm = overrides.llm === undefined ? vi.fn(async () => "El 62,5 % de tu patrimonio está en Binance.") : overrides.llm;
+  const llm = overrides.llm === undefined ? vi.fn(async () => "El 62,5 % de su patrimonio está en Binance.") : overrides.llm;
   return { portfolios, prices, insights, llm, now: () => NOW, onError: vi.fn() };
 }
 
@@ -76,7 +76,7 @@ describe("generateInsight", () => {
 
     expect(outcome).toEqual({
       status: 201,
-      body: { id: "i1", portfolioId: P, state: "ok", text: "El 62,5 % de tu patrimonio está en Binance.", createdAt: T },
+      body: { id: "i1", portfolioId: P, state: "ok", text: "El 62,5 % de su patrimonio está en Binance.", createdAt: T },
     });
     const prompt = JSON.stringify((d.llm as ReturnType<typeof vi.fn>).mock.calls[0]![0]);
     expect(prompt).toContain("62.50");
@@ -109,14 +109,34 @@ describe("generateInsight", () => {
     expect(d.onError).toHaveBeenCalled();
   });
 
+  it("si la IA contesta informal, guarda la reescritura formal", async () => {
+    const llm = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce("Che, el 62,5 % de tu patrimonio está en Binance.")
+      .mockResolvedValueOnce("El 62,5 % de su patrimonio está en Binance.");
+    const d = deps({ llm });
+    const outcome = await generateInsight(P, d);
+
+    expect(llm).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({ status: 201, body: { state: "ok", text: "El 62,5 % de su patrimonio está en Binance." } });
+  });
+
+  it("si sigue informal después de reescribir, queda no_disponible", async () => {
+    const d = deps({ llm: vi.fn(async () => "Che, el 62,5 % de tu patrimonio está en Binance.") });
+    const outcome = await generateInsight(P, d);
+
+    expect(outcome).toMatchObject({ status: 201, body: { state: "no_disponible", text: null } });
+    expect(d.onError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("tono informal") }));
+  });
+
   it("descarta una respuesta con números que no están en el contexto (RN-33)", async () => {
-    const d = deps({ llm: vi.fn(async () => "Tu patrimonio creció un 15 % este mes.") });
+    const d = deps({ llm: vi.fn(async () => "Su patrimonio creció un 15 % este mes.") });
     const outcome = await generateInsight(P, d);
 
     expect(outcome).toMatchObject({ status: 201, body: { state: "no_disponible", text: null } });
     // Se guarda el texto descartado para auditar.
     expect(d.insights.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ estado: "no_disponible", respuesta_texto: "Tu patrimonio creció un 15 % este mes." }),
+      expect.objectContaining({ estado: "no_disponible", respuesta_texto: "Su patrimonio creció un 15 % este mes." }),
     );
   });
 
@@ -170,28 +190,29 @@ describe("numbersNotInContext", () => {
   const context = buildInsightContext(metrics, "USD");
 
   it.each([
-    "El 62,5 % de tu patrimonio está en Binance.",
+    "El 62,5 % de su patrimonio está en Binance.",
     "El 62.5% está en Binance y el 37,5 % en Ledger.",
-    "Tu patrimonio es de US$ 96.000.",
-    "Tu patrimonio es de USD 96,000.00 repartido en 2 sedes.",
+    "Su patrimonio es de US$ 96.000.",
+    "Su patrimonio es de USD 96,000.00 repartido en 2 sedes.",
     "Casi el 63 % está en una sola sede, por encima del umbral de 50 %.",
-    "Tenés unos 96.300 dólares.",
+    "Usted tiene unos 96.300 dólares.",
   ])("acepta números del contexto, redondeados o en otro formato: %s", (text) => {
     expect(numbersNotInContext(text, context)).toEqual([]);
   });
 
   it.each([
-    ["Tu patrimonio creció un 15 % este mes.", ["15"]],
+    ["Su patrimonio creció un 15 % este mes.", ["15"]],
     ["Si BTC sube un 10 %, ganarías 6.000 dólares.", ["10", "6.000"]],
-    ["Tenés 61 % en Binance.", ["61"]],
+    ["Usted tiene 61 % en Binance.", ["61"]],
   ])("rechaza números inventados: %s", (text, expected) => {
     expect(numbersNotInContext(text, context)).toEqual(expected);
   });
 
   it("el prompt prohíbe calcular números nuevos y dar consejos", () => {
     const [system] = buildPrompt(context);
-    expect(system!.content).toContain("No calcules números nuevos");
-    expect(system!.content).toContain("No des consejos");
+    expect(system!.content).toContain("No calcule números nuevos");
+    expect(system!.content).toContain("No dé consejos");
+    expect(system!.content).toContain("usted");
   });
 });
 

@@ -52,7 +52,7 @@ describe("resolveAction", () => {
       kind: "proposal",
       proposal: {
         action: { type: "alert", payload: { symbol: "BTC", assetClass: "crypto", condition: "below", targetPrice: "55000" } },
-        summary: "Crear una alerta: avisarte cuando BTC baje de US$ 55.000.",
+        summary: "Crear una alerta: avisarle cuando BTC baje de US$ 55.000.",
       },
     });
   });
@@ -68,7 +68,7 @@ describe("resolveAction", () => {
     });
     expect(resolve('{"accion":"registrar_venta","simbolo":"ETH","cantidad":"5","precio":"3200"}')).toEqual({
       kind: "message",
-      text: "No te alcanza: tenés 2 ETH y querés vender 5.",
+      text: "La cantidad no alcanza: usted tiene 2 ETH y desea vender 5.",
     });
   });
 
@@ -105,7 +105,7 @@ describe("resolveAction", () => {
   it("transferencia imposible: lo explica", () => {
     expect(resolve('{"accion":"transferir","simbolo":"ETH","desde":"Ledger","hacia":"Binance","cantidad":"todo"}')).toEqual({
       kind: "message",
-      text: "No tenés ETH en Ledger.",
+      text: "Usted no tiene ETH en Ledger.",
     });
     expect(resolve('{"accion":"transferir","simbolo":"BTC","desde":"Ledger","hacia":"ledger","cantidad":"todo"}')).toMatchObject({ kind: "message" });
   });
