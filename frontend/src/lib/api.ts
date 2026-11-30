@@ -380,6 +380,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(label ? { label } : {}),
     }),
+  listInsights: (portfolioId: string) => request<Insight[]>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
   generateInsight: (portfolioId: string) =>
