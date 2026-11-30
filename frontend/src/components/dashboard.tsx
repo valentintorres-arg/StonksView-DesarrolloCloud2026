@@ -9,6 +9,7 @@ import { useState, type FormEvent } from "react";
 import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api";
 import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
+import { useAuth } from "@/lib/auth";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
 import { PortfolioChat } from "@/components/portfolio-chat";
@@ -81,6 +82,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
   return (
     <section aria-labelledby="dashboard-title">
       <div>
+        <Welcome />
         <h1 id="dashboard-title" className="text-2xl font-bold">
           {portfolio.name}
         </h1>
@@ -211,6 +213,23 @@ function EmptyPortfolio({ name }: { name: string }) {
       </EmptyState>
     </>
   );
+}
+
+// Nombre para el saludo: el del perfil si existe; si no, la parte del email
+// antes de la @, con la primera letra en mayúscula.
+function displayName(user: { email?: string; user_metadata?: Record<string, unknown> }): string | null {
+  const meta = user.user_metadata ?? {};
+  const fromMeta = [meta.full_name, meta.name, meta.display_name].find((v): v is string => typeof v === "string" && v.trim() !== "");
+  if (fromMeta) return fromMeta.trim().split(/\s+/)[0]!;
+  const local = user.email?.split("@")[0]?.split(/[._+-]/)[0];
+  return local ? local.charAt(0).toUpperCase() + local.slice(1) : null;
+}
+
+function Welcome() {
+  const { auth } = useAuth();
+  if (auth.status !== "signed-in") return null;
+  const name = displayName(auth.session.user);
+  return <p className="mb-1 text-base font-medium text-neutral-500">{name ? `¡Bienvenido, ${name}!` : "¡Bienvenido!"}</p>;
 }
 
 const QUICK_LINKS = [
