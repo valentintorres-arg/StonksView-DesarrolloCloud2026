@@ -396,6 +396,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 29/11/2026 — Vista de vencimientos de lockup y aviso Web Push (tarea 5.15, issue #96)
+- **Problema abordado:** Mostrar en la app los lotes próximos a liberarse usando la columna existente `lockup_expiry` de `holdings` y enviar una notificación Web Push unos días antes del vencimiento, sin modificar el esquema de la base de datos ni tocar recursos de AWS.
+- **Prompt / Herramienta utilizada:** Gemini, analizando `backend/src/core/alerts.ts`, `backend/src/handlers/check-alerts.ts`, `backend/src/handlers/alert-store.ts` y `frontend/src/components/holdings.tsx`.
+- **Código / Arquitectura generada:** En el backend se creó `core/lockups.ts` (`checkUpcomingLockups`) que corre dentro de `CheckAlertsFunction` reutilizando `web-push`, `SUPABASE_SERVICE_ROLE_KEY` y las suscripciones de `push_subscriptions`; consulta lotes activos con `lockup_expiry` próximo desde `alert-store.ts` y envía el aviso 3 días y 1 día antes del vencimiento, junto con tests unitarios en `core/lockups.test.ts`. En el frontend se agregó el panel `UpcomingLockups` en `components/holdings.tsx` (con filtros de 7 días, 30 días o todos, estado de liberación y acceso directo a editar el lote) y la fecha de lockup visible en cada fila de lote.
+- **Validación y Corrección Humana:** Para evitar notificaciones repetidas cada 15 minutos sin agregar una tabla ni columnas nuevas en Supabase, el envío de avisos de lockup se acotó a una ventana diaria de 15 minutos (`12:00–12:14` UTC, equivalente a `09:00–09:14` hora Argentina), garantizando un único aviso a 3 días y otro a 1 día del vencimiento. Se reutilizó el manejo de suscripciones vencidas (`404`/`410`) y se verificaron `typecheck`, `vitest`, `pnpm lint`, `pnpm build` y la visualización de lotes con lockup en `/tenencias/`.
+
+---
+
 ## 29/11/2026 — Gráfico de evolución del patrimonio con fotos (tarea 5.3, issue #84)
 - **Problema abordado:** La tabla `snapshots` existía desde la migración inicial pero nada la llenaba ni la leía: no había forma de ver cómo cambia el patrimonio en el tiempo.
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #84 reutilizando el cálculo del dashboard.
