@@ -6,6 +6,7 @@
 // se descarta: la IA no inventa cifras. No se guarda la conversación.
 
 import { z } from "zod";
+import { ACTIONS_PROMPT, parseModelAction, resolveAction, type ProposedAction } from "./chat-actions";
 import { getDashboard, type PriceRow, type PriceStore } from "./dashboard";
 import { buildInsightContext, numbersNotInContext, type ChatMessage, type Llm } from "./insights";
 import type { OperationsStore } from "./operations";
@@ -23,11 +24,13 @@ export interface ChatDeps {
   onError: (error: unknown) => void;
 }
 
-export type ChatState = "ok" | "no_disponible" | "no_verificado";
+export type ChatState = "ok" | "no_disponible" | "no_verificado" | "accion";
 
 export interface ChatAnswer {
   state: ChatState;
   answer: string;
+  // Con state "accion": lo que se haría si el usuario confirma (tarea 5.41).
+  action?: ProposedAction;
 }
 
 const MAX_HISTORY = 6;
@@ -55,7 +58,8 @@ Reglas:
 2. Usá solo números que aparezcan en el JSON de datos, tal cual o redondeados. No calcules números nuevos (nada de sumas, restas, promedios ni proyecciones).
 3. Si la respuesta no está en los datos, decí que no tenés ese dato y qué sí podés responder. No inventes.
 4. "Este año" es el año de "hoy" en los datos. Las ganancias realizadas salen de las ventas; las no realizadas, de las posiciones actuales.
-5. No des consejos de compra o venta ni recomendaciones de inversión.`;
+5. No des consejos de compra o venta ni recomendaciones de inversión.
+${ACTIONS_PROMPT}`;
 
 export async function askPortfolio(portfolioId: unknown, body: unknown, deps: ChatDeps): Promise<Outcome<ChatAnswer>> {
   const id = idSchema.safeParse(portfolioId);
@@ -79,6 +83,24 @@ export async function askPortfolio(portfolioId: unknown, body: unknown, deps: Ch
     } catch (error) {
       deps.onError(error);
       return { status: 200, body: { state: "no_disponible", answer: UNAVAILABLE } };
+    }
+
+    // Acción propuesta (tarea 5.41): se valida y se devuelve para confirmar.
+    const action = parseModelAction(text);
+    if (action) {
+      const { metrics, portfolio } = dashboard.body;
+      const resolution = resolveAction(action, {
+        portfolioId: id.data,
+        currency: portfolio.baseCurrency,
+        today: context.hoy,
+        positions: metrics.positions,
+        sources: metrics.bySource,
+      });
+      if (resolution.kind === "message") return { status: 200, body: { state: "ok", answer: resolution.text } };
+      return {
+        status: 200,
+        body: { state: "accion", answer: resolution.proposal.summary, action: resolution.proposal.action },
+      };
     }
 
     const unknown = numbersNotInContext(text, context as never);
@@ -119,7 +141,8 @@ export function buildChatContext(
   }
 
   return {
-    hoy: now.toISOString().slice(0, 10),
+    // Fecha de hoy en Argentina (UTC−3).
+    hoy: new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10),
     portfolio: portfolio.name,
     ...buildInsightContext(metrics, portfolio.baseCurrency),
     posiciones: metrics.positions.map((p) => ({

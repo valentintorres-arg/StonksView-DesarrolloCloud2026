@@ -278,6 +278,22 @@ export interface ChatTurn {
   content: string;
 }
 
+// Acción que propone el chat (tarea 5.41). Se ejecuta solo si el usuario
+// confirma, con las mismas rutas que los formularios.
+export type ChatAction =
+  | { type: "alert"; payload: NewPriceAlert }
+  | { type: "sale"; payload: Omit<SaleRequest, "portfolioId"> }
+  | { type: "transfer"; payload: TransferRequest[] }
+  | { type: "holding"; payload: NewHolding }
+  | { type: "snapshot"; payload: { label?: string } }
+  | { type: "income"; payload: NewIncome };
+
+export interface ChatReply {
+  state: "ok" | "no_disponible" | "no_verificado" | "accion";
+  answer: string;
+  action?: ChatAction;
+}
+
 // Insight con IA (tarea 4.2). `text` es null cuando no está disponible.
 export interface Insight {
   id: string | null;
@@ -460,7 +476,7 @@ export const api = {
       body: JSON.stringify(label ? { label } : {}),
     }),
   askPortfolio: (portfolioId: string, question: string, history: ChatTurn[]) =>
-    request<{ state: "ok" | "no_disponible" | "no_verificado"; answer: string }>(
+    request<ChatReply>(
       `/portfolios/${encodeURIComponent(portfolioId)}/chat`,
       { method: "POST", body: JSON.stringify({ question, history, llm: llmOverride() }) },
     ),
