@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { type Snapshot } from "@/lib/api";
+import { ErrorBox, Status } from "@/components/feedback";
+import { PortfolioGate } from "@/components/portfolio-gate";
+import { type Dashboard, type Snapshot } from "@/lib/api";
 import { day, money, percent, signedMoney } from "@/lib/format";
 import {
   clearSavingsGoal,
@@ -283,5 +285,32 @@ export function SavingsGoalSection({
         </div>
       )}
     </section>
+  );
+}
+
+// Pantalla "Objetivo de ahorro" (sección propia, antes estaba en el
+// dashboard): carga el patrimonio actual del portfolio y muestra la meta.
+export function SavingsGoalScreen() {
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:py-10">
+      <h1 className="text-2xl font-bold">Objetivo de ahorro</h1>
+      <p className="mt-1 text-sm text-neutral-500">
+        Definí cuánto querés alcanzar y para cuándo, y seguí si vas en ritmo según la evolución de tu patrimonio.
+      </p>
+      <PortfolioGate>{(portfolio) => <GoalWithTotal key={portfolio.id} portfolioId={portfolio.id} />}</PortfolioGate>
+    </div>
+  );
+}
+
+function GoalWithTotal({ portfolioId }: { portfolioId: string }) {
+  const [dashboard, , reload] = useLoad<Dashboard>(() => api.dashboard(portfolioId), [portfolioId]);
+  if (dashboard.state === "loading") return <Status variant="form">Cargando tu patrimonio…</Status>;
+  if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
+  return (
+    <SavingsGoalSection
+      portfolioId={portfolioId}
+      currentTotal={dashboard.data.metrics.totalValue}
+      currency={dashboard.data.portfolio.baseCurrency}
+    />
   );
 }

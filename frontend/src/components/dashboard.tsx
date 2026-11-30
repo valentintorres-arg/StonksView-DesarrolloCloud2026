@@ -15,7 +15,7 @@ import { AiAssistant } from "@/components/ai-assistant";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
-import { SavingsGoalSection } from "@/components/savings-goal";
+import { PlusIcon } from "@/components/icons";
 
 export function Dashboard() {
   const [portfolios, setPortfolios, reloadPortfolios] = useLoad(api.listPortfolios, []);
@@ -80,14 +80,24 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
 
   return (
     <section aria-labelledby="dashboard-title">
-      <div>
-        <Welcome />
-        <h1 id="dashboard-title" className="text-2xl font-bold">
-          {portfolio.name}
-        </h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          {pricesAsOf ? `Precios al ${dateTime(pricesAsOf)}` : "Sin precios cargados"}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Welcome />
+          <h1 id="dashboard-title" className="text-2xl font-bold">
+            {portfolio.name}
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {pricesAsOf ? `Precios al ${dateTime(pricesAsOf)}` : "Sin precios cargados"}
+          </p>
+        </div>
+        {/* Acceso directo al alta: la acción más frecuente desde el inicio. */}
+        <Link
+          href="/tenencias/nueva/"
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800"
+        >
+          <PlusIcon width={16} height={16} />
+          Nueva tenencia
+        </Link>
       </div>
 
       <div className={`mt-6 grid gap-4 ${totalReturn ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -159,7 +169,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
             hint: sourceTypeLabel(s.sourceType),
             value: s.value,
             share: s.sharePercent,
-            href: `/tenencias/?sede=${encodeURIComponent(s.sourceName)}`,
+            href: `/sedes/?sede=${encodeURIComponent(s.sourceName)}`,
           }))}
           currency={currency}
         />
@@ -172,7 +182,6 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         thresholdPercent={metrics.concentration.thresholdPercent}
         currency={currency}
       />
-      <SavingsGoalSection portfolioId={portfolio.id} currentTotal={metrics.totalValue} currency={currency} />
     </section>
   );
 }

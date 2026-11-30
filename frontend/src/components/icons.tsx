@@ -135,6 +135,20 @@ export const MoreIcon = (p: P) => (
   </Icon>
 );
 
+export const SourcesIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M2 10l10-6 10 6" />
+  </Icon>
+);
+
+export const GoalIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1.2" />
+  </Icon>
+);
+
 export const ChevronLeftIcon = (p: P) => (
   <Icon {...p}>
     <path d="M15 18l-6-6 6-6" />
