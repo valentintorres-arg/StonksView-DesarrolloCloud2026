@@ -97,7 +97,7 @@ export function AppearanceSettings() {
                   className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-shadow has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neutral-500 ${
                     selected
                       ? "border-transparent bg-neutral-50 ring-2 ring-neutral-900 dark:bg-neutral-900 dark:ring-neutral-100"
-                      : "border-neutral-200 opacity-80 hover:bg-neutral-50 hover:opacity-100 dark:border-neutral-800 dark:hover:bg-neutral-900"
+                      : "border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
                   }`}
                 >
                   <input
