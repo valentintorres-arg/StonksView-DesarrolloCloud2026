@@ -14,6 +14,7 @@ import { PortfolioGate } from "@/components/portfolio-gate";
 import { api, type Holding, type LotValuation, type Portfolio, type Position } from "@/lib/api";
 import { ASSET_CLASS_OPTIONS, assetClassLabel, day, money, percent, quantity, signedMoney } from "@/lib/format";
 import { knownSources, sourceKey } from "@/lib/holding-form";
+import { extractTags, notesWithoutTags, tagCounts } from "@/lib/tags";
 import {
   DEFAULT_SORT,
   holdingsCsv,
@@ -79,6 +80,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   const [source, setSource] = useState(() => sourceKey(params.get("sede") ?? ""));
   const [assetClass, setAssetClass] = useState(() => params.get("clase") ?? "");
   const openedAsset = params.get("activo");
+  // Etiqueta elegida (#hashtag en las notas del lote, issue #109).
+  const tag = params.get("etiqueta");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   // Posiciones expandidas. Vive acá para que sobrevivan a la recarga después
@@ -120,7 +123,11 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   const matchesSource = (lot: LotValuation) => !source || sourceKey(lot.sourceName) === source;
   const visible = sortPositions(
     positions.filter(
-      (p) => (!assetClass || p.assetClass === assetClass) && p.lots.some(matchesSource) && matchesSearch(p, search),
+      (p) =>
+        (!assetClass || p.assetClass === assetClass) &&
+        p.lots.some(matchesSource) &&
+        matchesSearch(p, search) &&
+        (!tag || p.lots.some((l) => extractTags(holdings.get(l.id)?.notes).includes(tag))),
     ),
     sort,
   );
@@ -196,6 +203,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
           Exportar CSV
         </button>
       </div>
+
+      <TagBar tags={tagCounts([...holdings.values()].map((h) => h.notes))} active={tag} />
 
       {visible.length === 0 ? (
         <p className="mt-8 text-sm text-neutral-500">Ninguna tenencia coincide con los filtros.</p>
@@ -375,6 +384,52 @@ function PositionsTable({
   );
 }
 
+// Etiquetas del portfolio (issue #109): cada una filtra la tabla por los
+// lotes que la tienen en sus notas.
+function TagBar({ tags, active }: { tags: Array<{ tag: string; count: number }>; active: string | null }) {
+  if (tags.length === 0) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs" aria-label="Etiquetas">
+      <span className="text-neutral-500">Etiquetas:</span>
+      {tags.map(({ tag, count }) => (
+        <Link
+          key={tag}
+          href={active === tag ? "/tenencias/" : `/tenencias/?etiqueta=${encodeURIComponent(tag)}`}
+          aria-current={active === tag ? "true" : undefined}
+          className={`rounded-full border px-2 py-0.5 ${
+            active === tag
+              ? "border-neutral-900 bg-neutral-900 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900"
+              : "border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+          }`}
+        >
+          #{tag} <span className="opacity-60">{count}</span>
+          {active === tag && <span aria-label="Quitar filtro"> ×</span>}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function LotNotes({ notes }: { notes: string | null }) {
+  const text = notesWithoutTags(notes);
+  const tags = extractTags(notes);
+  if (!text && tags.length === 0) return null;
+  return (
+    <div className="mt-0.5 max-w-xs text-xs text-neutral-500">
+      {text && <span className="block truncate" title={text}>{text}</span>}
+      {tags.length > 0 && (
+        <span className="mt-0.5 flex flex-wrap gap-1">
+          {tags.map((t) => (
+            <Link key={t} href={`/tenencias/?etiqueta=${encodeURIComponent(t)}`} className="rounded-full bg-neutral-100 px-1.5 hover:underline dark:bg-neutral-800">
+              #{t}
+            </Link>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
 // Encabezado que ordena la tabla al hacer clic; aria-sort indica el orden.
 function SortHeader({
   label,
@@ -503,7 +558,10 @@ function LotRow({
   return (
     <>
       <tr className={highlighted ? "bg-emerald-50 dark:bg-emerald-950/30" : undefined}>
-        <td className="px-3 py-2">{lot.sourceName}</td>
+        <td className="px-3 py-2">
+          <div>{lot.sourceName}</div>
+          <LotNotes notes={holding?.notes ?? null} />
+        </td>
         <td className="px-3 py-2 text-right tabular-nums">{quantity(lot.quantity)}</td>
         <td className="px-3 py-2 text-right tabular-nums">
           {lot.costBasis === null ? <span className="text-neutral-500">—</span> : money(lot.costBasis, currency)}
