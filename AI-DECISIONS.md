@@ -428,6 +428,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 29/11/2026 — Ganancias realizadas por año (tarea 5.6, issue #87)
+- **Problema abordado:** Para la declaración hace falta saber cuánto se ganó o perdió con ventas en cada año y por activo, y poder pasarlo a una planilla.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #87 sobre el historial de operaciones de #86.
+- **Código / Arquitectura generada:** `lib/realized-gains.ts` (puro) agrupa las ventas del historial por año y por activo sumando ingresos, costo y ganancia con aritmética decimal exacta con signo, y arma el CSV del año (una fila por venta, totales por activo y total general, con punto decimal y BOM para que Excel lea los acentos). En `/historial/` se suma la sección "Ganancias realizadas" con selector de año, totales, una fila por activo y "Exportar CSV"; al elegir un activo, la lista de operaciones se filtra por sus ventas de ese año. Sin cambios de backend: los montos vienen de `GET /portfolios/{id}/operations`.
+- **Validación y Corrección Humana:** Se evaluó una ruta nueva en el backend, pero las ventas ya llegan completas al historial y la suma es exacta en el cliente, así que no hacía falta otra Lambda. El helper de suma que ya existía para la venta no manejaba negativos (las pérdidas), por eso se escribió uno con signo. Como el frontend no tiene runner de tests, se probaron el helper y el CSV con 12 casos ejecutados con Node (sumas con negativos y cero, orden de años, totales, CSV), y se verificaron `pnpm typecheck`, `pnpm lint` y la pantalla en el navegador, incluido el filtro al elegir un activo. Se aclara en pantalla que es una ayuda para la declaración y no un cálculo impositivo.
+
+---
+
 ## 29/11/2026 — Ordenar, buscar y exportar tenencias (tarea 5.7, issue #88)
 - **Problema abordado:** Con muchas posiciones, `/tenencias` no se podía ordenar ni buscar, y no había forma de sacar la tabla a una planilla.
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #88 sin tocar el backend.
