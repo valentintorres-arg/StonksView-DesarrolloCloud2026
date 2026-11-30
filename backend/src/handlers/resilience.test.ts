@@ -89,7 +89,10 @@ type Result = { statusCode: number; body: string };
 async function scenario(llm: Llm | null) {
   const { stores, saved } = backend();
   const started = performance.now();
-  const insight = (await insightsHandler(() => stores, llm)(
+  // El LLM del usuario se inyecta directo: acá se prueba la caída del
+  // proveedor, no la carga de la clave (ver insights.test.ts).
+  const llmSettings = { get: async () => ({ data: null, error: null }), upsert: async () => ({ error: null }), remove: async () => ({ error: null }) };
+  const insight = (await insightsHandler(() => ({ ...stores, llmSettings }), null, async () => ({ ok: true as const, llm: llm as Llm }))(
     event("POST /portfolios/{portfolioId}/insights"),
     {} as Context,
     () => undefined,

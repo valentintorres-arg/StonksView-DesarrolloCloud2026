@@ -23,7 +23,7 @@ UTN Facultad Regional La Plata
 | Backend / API | API Gateway (HTTP API) + AWS Lambda en Node.js 22, desplegadas con AWS SAM | Serverless: se paga por request y no hay servidor ocioso. La lógica vive en `backend/src/core` y los handlers son adaptadores finos, para poder pasar a Vercel (Plan B) sin reescribirla. |
 | Persistencia | Supabase (PostgreSQL gestionado), con Row-Level Security por portfolio | Dato financiero sensible: RLS asegura que un usuario nunca pueda leer tenencias de otro, incluso ante un bug de autorización en la API. Las operaciones atómicas (`transfer_holding`, `sell_holding`) son funciones de Postgres. |
 | Autenticación | Supabase Auth | Sesión por usuario; las Lambdas reenvían el JWT a Supabase para que RLS se aplique. |
-| IA | Modelo open-source (Llama) vía la API de Groq, recibiendo como contexto las métricas ya calculadas por el sistema (sin vector DB, sin RAG) | El "conocimiento" que necesita el modelo ya está en las tablas del propio producto; armar una base vectorial sería sobre-ingeniería para este volumen de datos por usuario. |
+| IA | Groq (Llama y otros modelos open-source) o Google Gemini, a elección de cada usuario y con su propia API key (guardada cifrada), recibiendo como contexto las métricas ya calculadas por el sistema (sin vector DB, sin RAG) | El "conocimiento" que necesita el modelo ya está en las tablas del propio producto; armar una base vectorial sería sobre-ingeniería para este volumen de datos por usuario. |
 | Precios de mercado | CoinGecko (cripto) y Yahoo Finance (acciones, ETF y CEDEAR), cacheados en `price_cache` por 5 minutos | Valúan las tenencias automáticamente; si la API falla se usa el último precio guardado, y la carga manual queda de respaldo. |
 | Alertas y notificaciones | EventBridge Scheduler invoca una Lambda de chequeo; envío con Web Push (`web-push`, claves VAPID) | Chequeo periódico sin un proceso corriendo 24/7. |
 | CI/CD y observabilidad | GitHub Actions (CI en cada PR, deploy al mergear a `main`); logs en CloudWatch y `GET /health` verificado después de cada deploy | El deploy queda automatizado y se detecta enseguida si rompió la conexión con la base. |
@@ -41,7 +41,8 @@ En local, la app se conecta al **proyecto de Supabase del equipo** (la misma bas
 | `SUPABASE_URL` | Variable del repo | Cualquiera con acceso al repo | API local, frontend y deploy |
 | `SUPABASE_ANON_KEY` | Variable del repo | Cualquiera con acceso al repo | API local, frontend y deploy. Es la *publishable key* de Supabase (`sb_publishable_...`): pública por diseño, lo que protege los datos es RLS |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret del environment `production` | Solo los workflows de Actions | Deploy: escribir `price_cache` |
-| `DATABASE_URL`, `GROQ_API_KEY` | Canal seguro del equipo | Quien la necesite | Migraciones con Prisma e insights con IA |
+| `DATABASE_URL` | Canal seguro del equipo | Quien la necesite | Migraciones con Prisma |
+| `LLM_KEY_ENCRYPTION_KEY` | Secret del environment `production` (en local la genera el script) | Solo los workflows de Actions | Cifrar la clave de IA que carga cada usuario en *Mi cuenta*. El servidor no tiene clave de Groq ni de Gemini |
 
 Las variables se ven en GitHub en **Settings → Secrets and variables → Actions → Variables**. Los *secrets* de GitHub, en cambio, no se pueden leer fuera de Actions: por eso lo secreto no entra en el script.
 
@@ -98,6 +99,8 @@ Todos los comandos se corren desde la raíz del repo.
    Abrí `http://localhost:3000`: redirige a la pantalla de inicio de sesión.
 
 5. **Crear tu usuario** desde *Registrate*. El proyecto tiene activada la confirmación de email: antes de iniciar sesión hay que abrir el mail de Supabase y confirmar la cuenta.
+
+6. **Cargar tu clave de IA** en *Mi cuenta* (Groq o Gemini, las dos tienen plan gratis) para usar el insight y el chat. Se guarda cifrada con la `LLM_KEY_ENCRYPTION_KEY` de tu `.env`: como local y producción comparten la base, una clave cargada desde local no se puede leer en producción (y al revés), y la app pide volver a cargarla.
 
 ### Problemas comunes
 
@@ -187,7 +190,7 @@ Secrets del environment `production` (opcionales para el primer deploy):
 
 ```bash
 gh secret set SUPABASE_SERVICE_ROLE_KEY --env production   # sin ella, no se cachean precios
-gh secret set GROQ_API_KEY --env production                # sin ella, el insight responde no_disponible
+openssl rand -base64 32 | gh secret set LLM_KEY_ENCRYPTION_KEY --env production   # sin ella, el insight y el chat responden 503
 ```
 
 Para las notificaciones de las alertas (Web Push), generar un par una sola vez con `npx web-push generate-vapid-keys` y cargarlo:

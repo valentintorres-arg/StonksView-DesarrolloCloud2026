@@ -5,12 +5,14 @@
 // pase acá rompe el resto del dashboard (RN-34): un error de la API o de la
 // IA se muestra dentro de la tarjeta.
 
+import Link from "next/link";
 import { useState } from "react";
-import { api, ApiError, type Insight } from "@/lib/api";
+import { api, ApiError, type Insight, needsLlmKey } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { errorMessage, useLoad } from "@/lib/use-load";
 
 const UNAVAILABLE = "Insight no disponible por ahora.";
+const KEY_NEEDED = "Para generar insights, cargá tu clave de IA (Groq o Gemini).";
 
 export function InsightCard({ portfolioId }: { portfolioId: string }) {
   const [latest, setLatest, reload] = useLoad<Insight | null>(() => api.latestInsight(portfolioId), [portfolioId]);
@@ -64,6 +66,14 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
         {problem && !pending && (
           <p role="alert" className="mt-3 rounded-md border border-neutral-200 px-3 py-2 dark:border-neutral-800">
             {problem}
+            {problem === KEY_NEEDED && (
+              <>
+                {" "}
+                <Link href="/cuenta/" className="font-semibold underline">
+                  Ir a Mi cuenta
+                </Link>
+              </>
+            )}
           </p>
         )}
       </div>
@@ -160,7 +170,9 @@ function InsightBody({ insight }: { insight: Insight | null }) {
 }
 
 function generateError(error: unknown): string {
+  if (needsLlmKey(error)) return KEY_NEEDED;
   if (error instanceof ApiError) {
+    if (error.status === 503) return error.message;
     if (error.status === 429) return "Alcanzaste el límite de insights de hoy.";
     // 422: sin tenencias valuadas; el mensaje de la API ya lo explica.
     if (error.status === 422) return error.message;

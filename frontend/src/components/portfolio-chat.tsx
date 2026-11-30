@@ -11,7 +11,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { api, type ChatAction, type ChatTurn } from "@/lib/api";
+import { api, type ChatAction, type ChatTurn, needsLlmKey } from "@/lib/api";
 import { errorMessage } from "@/lib/use-load";
 
 const SUGGESTIONS = [
@@ -29,6 +29,8 @@ interface Message extends ChatTurn {
   action?: ChatAction;
   actionStatus?: ActionStatus;
   actionResult?: string;
+  // El error fue por falta de clave de IA: se muestra el link a Mi cuenta.
+  needsKey?: boolean;
 }
 
 // Dónde ver el resultado de cada acción.
@@ -112,7 +114,12 @@ export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string;
         },
       ]);
     } catch (error) {
-      setMessages((m) => [...m, { role: "assistant", content: errorMessage(error), state: "error" }]);
+      setMessages((m) => [
+        ...m,
+        needsLlmKey(error)
+          ? { role: "assistant", content: "Para usar el chat, cargá tu clave de IA (Groq o Gemini).", state: "error", needsKey: true }
+          : { role: "assistant", content: errorMessage(error), state: "error" },
+      ]);
     } finally {
       setPending(false);
       scrollToEnd();
@@ -185,6 +192,14 @@ export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string;
                 >
                   <span className="sr-only">{m.role === "user" ? "Vos: " : "StonksView: "}</span>
                   {m.content}
+                  {m.needsKey && (
+                    <>
+                      {" "}
+                      <Link href="/cuenta/" className="font-semibold text-neutral-700 underline dark:text-neutral-300">
+                        Ir a Mi cuenta
+                      </Link>
+                    </>
+                  )}
                 </div>
               )}
             </li>

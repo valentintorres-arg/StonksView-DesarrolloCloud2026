@@ -3,9 +3,8 @@
 // clave y el modelo. El timeout es el de RN-35: si vence, el insight queda
 // no_disponible.
 //
-// Cuál se usa lo decide llmFromEnv: Gemini si está GEMINI_API_KEY, si no
-// Groq con GROQ_API_KEY, y si no hay ninguna el insight queda no_disponible
-// sin llamar a nadie.
+// Cuál se usa lo elige cada usuario en "Mi cuenta", con su propia API key
+// (llmForUser).
 
 import type { ChatMessage, Llm } from "../core/insights";
 
@@ -77,46 +76,11 @@ export function geminiLlm(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetchImp
   });
 }
 
-// El LLM configurado: Gemini primero, después Groq, si no null.
-export function llmFromEnv(env: NodeJS.ProcessEnv = process.env): Llm | null {
-  if (env.GEMINI_API_KEY) return geminiLlm(env.GEMINI_API_KEY.trim(), env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
-  if (env.GROQ_API_KEY) return groqLlm(env.GROQ_API_KEY.trim(), env.GROQ_MODEL || DEFAULT_GROQ_MODEL);
-  return null;
+// El LLM del usuario, con su proveedor, su modelo (o el default del
+// proveedor) y su API key. El servidor no tiene una clave de IA propia: cada
+// usuario carga la suya en "Mi cuenta" (core/llm-settings.ts).
+export function llmForUser(provider: "groq" | "gemini", apiKey: string, model: string | null): Llm {
+  return provider === "gemini"
+    ? geminiLlm(apiKey, model || DEFAULT_GEMINI_MODEL)
+    : groqLlm(apiKey, model || DEFAULT_GROQ_MODEL);
 }
-
-// ---------- Modelo elegido por el usuario (desde "Mi cuenta") ----------
-//
-// El usuario puede elegir proveedor y modelo, y opcionalmente usar su propia
-// API key (por ejemplo, si se agota el cupo gratis en una demo). Viaja en el
-// cuerpo del pedido, se usa solo para esa llamada y no se guarda ni se loguea.
-// Sin clave propia, el modelo elegido se usa con la clave del servidor de ese
-// proveedor, si la hay.
-
-export interface LlmOverride {
-  provider: "gemini" | "groq";
-  model?: string;
-  apiKey?: string;
-}
-
-const MODEL_RE = /^[\w.\-:/]{1,100}$/;
-
-export function parseLlmOverride(raw: unknown): LlmOverride | null {
-  if (!raw || typeof raw !== "object") return null;
-  const o = raw as Record<string, unknown>;
-  if (o.provider !== "gemini" && o.provider !== "groq") return null;
-  const model = typeof o.model === "string" && MODEL_RE.test(o.model.trim()) ? o.model.trim() : undefined;
-  const apiKey = typeof o.apiKey === "string" && o.apiKey.trim().length >= 10 && o.apiKey.length <= 300 ? o.apiKey.trim() : undefined;
-  return { provider: o.provider, model, apiKey };
-}
-
-export function llmFromOverride(override: LlmOverride | null, env: NodeJS.ProcessEnv = process.env): Llm | null {
-  if (!override) return null;
-  const key = override.apiKey ?? (override.provider === "gemini" ? env.GEMINI_API_KEY : env.GROQ_API_KEY)?.trim();
-  if (!key) return null;
-  return override.provider === "gemini"
-    ? geminiLlm(key, override.model || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
-    : groqLlm(key, override.model || env.GROQ_MODEL || DEFAULT_GROQ_MODEL);
-}
-
-// Compatibilidad con el nombre anterior.
-export const groqFromEnv = () => llmFromEnv();

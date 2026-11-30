@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { chatCompletionLlm, DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GEMINI_URL, GROQ_URL, geminiLlm, groqLlm, llmFromEnv, llmFromOverride, parseLlmOverride } from "./groq";
+import { chatCompletionLlm, DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GEMINI_URL, GROQ_URL, geminiLlm, groqLlm, llmForUser } from "./groq";
 
 const reply = (content: unknown, status = 200) =>
   new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status });
@@ -41,31 +41,25 @@ describe("geminiLlm", () => {
   });
 });
 
-describe("llmFromEnv", () => {
-  it("elige Gemini, después Groq, y si no hay clave devuelve null", () => {
-    expect(llmFromEnv({ GEMINI_API_KEY: "a", GROQ_API_KEY: "b" })).toBeTypeOf("function");
-    expect(llmFromEnv({ GROQ_API_KEY: "b" })).toBeTypeOf("function");
-    expect(llmFromEnv({})).toBeNull();
-  });
-});
-
 describe("modelo elegido por el usuario", () => {
-  it("valida el pedido y descarta lo inválido", () => {
-    expect(parseLlmOverride({ provider: "gemini", model: "gemini-3.7-flash", apiKey: "AIza-una-clave-larga" })).toEqual({
-      provider: "gemini",
-      model: "gemini-3.7-flash",
-      apiKey: "AIza-una-clave-larga",
-    });
-    expect(parseLlmOverride({ provider: "openai" })).toBeNull();
-    expect(parseLlmOverride({ provider: "groq", model: "x; rm -rf", apiKey: "corta" })).toEqual({ provider: "groq", model: undefined, apiKey: undefined });
-    expect(parseLlmOverride(null)).toBeNull();
-  });
-
-  it("usa la clave del usuario o, si no hay, la del servidor de ese proveedor", () => {
-    expect(llmFromOverride({ provider: "groq", apiKey: "gsk_clave_del_usuario" }, {})).toBeTypeOf("function");
-    expect(llmFromOverride({ provider: "gemini", model: "gemini-3.7-flash" }, { GEMINI_API_KEY: "server" })).toBeTypeOf("function");
-    expect(llmFromOverride({ provider: "groq", model: "llama" }, { GEMINI_API_KEY: "server" })).toBeNull();
-    expect(llmFromOverride(null)).toBeNull();
+  it("arma el LLM del proveedor elegido con la clave del usuario", async () => {
+    const calls: Array<[string, RequestInit]> = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push([url, init]);
+      return reply("ok");
+    }) as unknown as typeof fetch;
+    try {
+      await llmForUser("gemini", "AIza_user", null)([]);
+      await llmForUser("groq", "gsk_user", "llama-3.1-8b-instant")([]);
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(calls[0]![0]).toBe(GEMINI_URL);
+    expect(JSON.parse(calls[0]![1].body as string).model).toBe(DEFAULT_GEMINI_MODEL);
+    expect((calls[0]![1].headers as Record<string, string>).authorization).toBe("Bearer AIza_user");
+    expect(calls[1]![0]).toBe(GROQ_URL);
+    expect(JSON.parse(calls[1]![1].body as string).model).toBe("llama-3.1-8b-instant");
   });
 
   it("manda el modelo elegido con la clave del usuario", async () => {
