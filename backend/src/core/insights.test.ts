@@ -210,8 +210,9 @@ describe("numbersNotInContext", () => {
 
   it("el prompt prohíbe calcular números nuevos y dar consejos", () => {
     const [system] = buildPrompt(context);
-    expect(system!.content).toContain("No calcules números nuevos");
-    expect(system!.content).toContain("No des consejos");
+    expect(system!.content).toContain("No calcule números nuevos");
+    expect(system!.content).toContain("No dé consejos");
+    expect(system!.content).toContain("usted");
   });
 });
 
