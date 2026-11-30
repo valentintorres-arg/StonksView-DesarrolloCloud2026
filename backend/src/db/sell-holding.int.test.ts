@@ -55,6 +55,28 @@ function sell(
 const num = (value: string) => Number(value);
 
 describe("sell_holding", () => {
+  it("deja lo cobrado como efectivo en la sede de cada lote (11cashfromsales)", async () => {
+    // 2.5 a 400: 2 del lote A (Binance) = 800 y 0.5 del lote B (Ledger) = 200.
+    const sale = await sell(USER_1, { quantity: "2.5", price: "400" });
+    expect((sale as Sale & { cash_credited: string }).cash_credited).toBe("1000.0");
+    const cash = await t.db.query<{ source_name: string; quantity: string; source_type: string }>(
+      "select source_name, trim_scale(quantity)::text as quantity, source_type from public.holdings " +
+        "where symbol = 'USD' and asset_class = 'forex' order by source_name",
+    );
+    expect(cash.rows).toEqual([
+      { source_name: "Binance", quantity: "800", source_type: "exchange" },
+      { source_name: "Ledger", quantity: "200", source_type: "wallet" },
+    ]);
+
+    // Una segunda venta suma al mismo lote de efectivo.
+    await sell(USER_1, { quantity: "1", price: "100", source: "Binance" });
+    const binance = await t.db.query<{ n: number; q: string }>(
+      "select count(*)::int as n, trim_scale(sum(quantity))::text as q from public.holdings " +
+        "where symbol = 'USD' and asset_class = 'forex' and source_name = 'Binance'",
+    );
+    expect(binance.rows[0]).toEqual({ n: 1, q: "900" });
+  });
+
   it("FIFO consume primero el lote más viejo e imputa su comisión", async () => {
     const sale = await sell(USER_1, { quantity: "2.5", price: "400" });
 

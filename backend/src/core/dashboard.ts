@@ -105,12 +105,14 @@ export async function getDashboard(
 
     // Con moneda base ARS o USD también se pide el dólar MEP para convertir.
     const wantsFx = otherCurrency(currency) !== null && (holdings.data.length > 0 || deposits.length > 0);
-    const symbols = [...new Set([...holdings.data.map((h) => h.symbol), ...(wantsFx ? [FX_ASSET.symbol] : [])])];
+    // El efectivo (USD o ARS en clase forex, 11cashfromsales) no se cotiza.
+    const priced = holdings.data.filter((h) => !isCash(h.symbol, h.asset_class));
+    const symbols = [...new Set([...priced.map((h) => h.symbol), ...(wantsFx ? [FX_ASSET.symbol] : [])])];
     const cached = symbols.length ? await prices.pricesFor(symbols) : { data: [], error: null };
     if (cached.error) return mapRpcError(cached.error, MESSAGES, onError);
 
     const assets = [
-      ...holdings.data.map((h) => ({ symbol: h.symbol, assetClass: h.asset_class })),
+      ...priced.map((h) => ({ symbol: h.symbol, assetClass: h.asset_class })),
       ...(wantsFx ? [FX_ASSET] : []),
     ];
     const rows = refresh && assets.length ? await refresh(assets, cached.data) : cached.data;
@@ -131,9 +133,14 @@ export async function getDashboard(
     lots.push(...depositLots);
     const metrics = computePortfolioMetrics(
       lots,
-      // Los depósitos ya vienen valuados: cantidad = valor, precio 1.
+      // Los depósitos ya vienen valuados (cantidad = valor, precio 1) y el
+      // efectivo vale 1 en su moneda.
       (symbol, assetClass) =>
-        isTermDepositSymbol(symbol, assetClass) ? "1" : latest.get(priceKey(symbol, assetClass))?.price,
+        isTermDepositSymbol(symbol, assetClass)
+          ? "1"
+          : isCash(symbol, assetClass)
+            ? (convert("1", symbol, currency, fx) ?? undefined)
+            : latest.get(priceKey(symbol, assetClass))?.price,
       concentrationThreshold ? { concentrationThresholdPercent: concentrationThreshold } : {},
     );
 
@@ -179,6 +186,10 @@ export async function getDashboard(
     return internalError(MESSAGES.internal);
   }
 }
+
+// Efectivo: un lote de USD o ARS en clase forex vale 1 en su moneda.
+export const isCash = (symbol: string, assetClass: string) =>
+  assetClass === "forex" && ["USD", "ARS"].includes(symbol.toUpperCase());
 
 function priceKey(symbol: string, assetClass: string): string {
   return `${assetClass}:${symbol.toUpperCase()}`;
