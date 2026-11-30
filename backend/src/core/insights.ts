@@ -43,7 +43,8 @@ export interface NewInsightRow {
 }
 
 export interface InsightStore {
-  // Insights del usuario (todas sus carteras) creados desde `since`.
+  // Insights del usuario (todas sus carteras) creados desde `since` que salieron
+  // bien (estado ok): los no_disponible no gastan el cupo diario.
   countSince(since: string): Promise<StoreResult<number>>;
   insert(row: NewInsightRow): Promise<StoreResult<InsightRow>>;
   // null si no hay ninguno (o el portfolio no es del usuario: RLS).

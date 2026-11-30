@@ -12,7 +12,10 @@ export function supabaseInsightStore(client: SupabaseClient): InsightStore {
       const { count, error, status } = await client
         .from("ai_insights")
         .select("id", { count: "exact", head: true })
-        .gte("created_at", since);
+        .gte("created_at", since)
+        // Solo cuentan los que salieron bien: un intento en el que la IA no
+        // respondió no gasta el cupo del día.
+        .eq("estado", "ok");
       if (error) return { data: null, error: { code: error.code, message: error.message, status } };
       return { data: count ?? 0, error: null };
     },
