@@ -3,6 +3,7 @@
 // Los montos llegan como string decimal exacto; se formatean solo al mostrar.
 
 import { DemoReadOnlyError, demoResponse, isDemo } from "./demo";
+import { llmOverride } from "./llm-settings";
 import { getSupabase } from "./supabase";
 
 export interface Portfolio {
@@ -237,6 +238,12 @@ export type Operation =
       lots: Array<{ holdingId: string; sourceName: string; acquiredAt: string | null; quantity: string; unitCost: string; cost: string }>;
     });
 
+// Turno del chat con IA (tarea 5.18).
+export interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
 // Insight con IA (tarea 4.2). `text` es null cuando no está disponible.
 export interface Insight {
   id: string | null;
@@ -408,11 +415,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(label ? { label } : {}),
     }),
+  askPortfolio: (portfolioId: string, question: string, history: ChatTurn[]) =>
+    request<{ state: "ok" | "no_disponible" | "no_verificado"; answer: string }>(
+      `/portfolios/${encodeURIComponent(portfolioId)}/chat`,
+      { method: "POST", body: JSON.stringify({ question, history, llm: llmOverride() }) },
+    ),
   listInsights: (portfolioId: string) => request<Insight[]>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
   generateInsight: (portfolioId: string) =>
-    request<Insight>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`, { method: "POST" }),
+    request<Insight>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`, {
+      method: "POST",
+      body: JSON.stringify({ llm: llmOverride() }),
+    }),
   listAlerts: (portfolioId: string) =>
     request<PriceAlert[]>(`/portfolios/${encodeURIComponent(portfolioId)}/alerts`),
   createAlert: (portfolioId: string, alert: NewPriceAlert) =>
