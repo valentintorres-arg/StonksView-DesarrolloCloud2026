@@ -67,7 +67,7 @@ export function StatusPage() {
   ];
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full px-4 py-10 sm:px-6 lg:px-10">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="Ir a StonksView">
           <Logo className="text-base" />

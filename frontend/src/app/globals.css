@@ -176,16 +176,25 @@
 }
 
 /* ---------- Tamaño de letra ----------
+   Las pantallas ocupan todo el ancho disponible (sin max-width): en la
+   computadora se aprovecha toda la pantalla y en el celular se ajusta.
    Toda la app mide en rem: cambiar el tamaño base escala texto, espacios y
    controles juntos. */
+html {
+  --font-scale: 1;
+  /* Letra fluida: baja sola en pantallas angostas para que todo entre sin
+     desbordar (≈14 px en un celular chico, 16 px en notebook, hasta 17 px
+     en monitores grandes). El tamaño elegido en Mi cuenta la multiplica. */
+  font-size: calc(clamp(0.875rem, 0.8rem + 0.35vw, 1.0625rem) * var(--font-scale));
+}
 html[data-font="chica"] {
-  font-size: 93.75%;
+  --font-scale: 0.9375;
 }
 html[data-font="grande"] {
-  font-size: 112.5%;
+  --font-scale: 1.125;
 }
 html[data-font="muy-grande"] {
-  font-size: 125%;
+  --font-scale: 1.25;
 }
 
 body {

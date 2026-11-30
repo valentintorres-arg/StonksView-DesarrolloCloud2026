@@ -93,7 +93,7 @@ export function AppHeader() {
       )}
       {/* Barra translúcida: el contenido se ve pasar por detrás al hacer scroll. */}
       <header className="sticky top-0 z-30 border-b border-neutral-200/70 bg-surface/80 backdrop-blur-xl backdrop-saturate-150 dark:border-neutral-800/70">
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-6 lg:gap-10">
             <Link href="/" aria-label="StonksView, ir al dashboard" className="flex items-center">
               <Logo className="text-base" />

@@ -31,14 +31,14 @@ export function AssetDetailScreen() {
 
   if (!symbol || !assetClass) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10">
         <p className="text-sm text-neutral-500">Falta el activo. Elegilo desde Tenencias o Mercado.</p>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <BackLink href="/mercado/" label="Mercado" />
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>

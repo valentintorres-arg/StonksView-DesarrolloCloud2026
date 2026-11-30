@@ -31,7 +31,7 @@ function today(): string {
 
 export function IncomeScreen() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       <h1 className="text-2xl font-bold">Dividendos y cobros</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Dividendos, staking e intereses que cobraste. Se suman al rendimiento total del{" "}

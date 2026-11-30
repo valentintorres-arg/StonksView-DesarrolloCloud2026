@@ -8,6 +8,23 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEMO_SESSION, exitDemo, isDemo } from "./demo";
 import { getSupabase } from "./supabase";
+import { clearLoadCache } from "./use-load";
+
+// Sesión de Supabase guardada en localStorage (sb-<proyecto>-auth-token), si
+// no venció.
+function storedSession(): Session | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !/^sb-.+-auth-token$/.test(key)) continue;
+      const session = JSON.parse(localStorage.getItem(key) ?? "null") as Session | null;
+      if (session?.access_token && session.user && (session.expires_at ?? 0) * 1000 > Date.now()) return session;
+    }
+  } catch {
+    // Sin localStorage o con datos ilegibles: se espera a Supabase.
+  }
+  return null;
+}
 
 export type AuthState =
   | { status: "loading"; session: null }
@@ -32,8 +49,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const supabase = getSupabase();
-    const apply = (session: Session | null) =>
+    const apply = (session: Session | null) => {
+      if (!session) clearLoadCache();
       setAuth(session ? { status: "signed-in", session } : { status: "signed-out", session: null });
+    };
+
+    // La sesión guardada se usa enseguida, sin esperar a Supabase: así no se
+    // ve la pantalla de carga en cada apertura. getSession la confirma (o la
+    // renueva) apenas responde.
+    const stored = storedSession();
+    if (stored) apply(stored);
 
     supabase.auth.getSession().then(({ data }) => apply(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => apply(session));

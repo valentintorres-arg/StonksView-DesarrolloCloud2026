@@ -39,7 +39,7 @@ export function Dashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       {portfolios.data.length > 1 && (
         <label className="mb-6 flex items-center gap-3 text-sm">
           <span className="text-neutral-500">Portfolio</span>
@@ -227,18 +227,18 @@ function StatTile({ label, value, detail, href }: { label: string; value: string
   const body = (
     <>
       <p className="text-sm font-medium text-neutral-500">{label}</p>
-      <p className="mt-2 whitespace-nowrap text-[clamp(1.5rem,7vw,2rem)] font-bold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-2 whitespace-nowrap text-[clamp(1.125rem,11cqi,2rem)] font-bold tracking-tight tabular-nums">{value}</p>
       <p className="mt-2 text-xs text-neutral-500">{detail}</p>
     </>
   );
   if (href) {
     return (
-      <Link href={href} className="block rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">
+      <Link href={href} className="@container block rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">
         {body}
       </Link>
     );
   }
-  return <div className="rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">{body}</div>;
+  return <div className="@container rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">{body}</div>;
 }
 function Notice({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
