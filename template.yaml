@@ -40,7 +40,7 @@ Parameters:
       lugar de Groq. Solo la recibe InsightsFunction.
   GeminiModel:
     Type: String
-    Default: gemini-2.5-flash
+    Default: gemini-flash-lite-latest
     Description: Modelo de Gemini para el insight (GEMINI_MODEL).
   GroqModel:
     Type: String

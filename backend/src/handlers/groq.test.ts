@@ -24,7 +24,7 @@ describe("groqLlm", () => {
 });
 
 describe("geminiLlm", () => {
-  it("usa el endpoint compatible de Gemini, sin pensamiento", async () => {
+  it("usa el endpoint compatible de Gemini con el modelo lite", async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => reply("Hola"));
     const llm = geminiLlm("AIza_test", undefined, fetchMock as unknown as typeof fetch);
 
@@ -32,7 +32,7 @@ describe("geminiLlm", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(GEMINI_URL);
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer AIza_test");
-    expect(JSON.parse(init.body as string)).toMatchObject({ model: DEFAULT_GEMINI_MODEL, reasoning_effort: "none" });
+    expect(JSON.parse(init.body as string)).toMatchObject({ model: DEFAULT_GEMINI_MODEL });
   });
 
   it("incluye el mensaje de error del proveedor", async () => {

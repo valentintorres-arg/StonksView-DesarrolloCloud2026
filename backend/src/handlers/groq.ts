@@ -12,7 +12,8 @@ import type { ChatMessage, Llm } from "../core/insights";
 export const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 export const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
 export const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+// Lite: responde en ~1,5 s y no "piensa", así entra holgado en el timeout.
+export const DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest";
 export const LLM_TIMEOUT_MS = 10_000;
 
 interface ChatOptions {
@@ -73,9 +74,6 @@ export function geminiLlm(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetchImp
     apiKey,
     model,
     fetchImpl,
-    // Sin "pensamiento": si no, los modelos 2.5 gastan los tokens en razonar
-    // y la respuesta llega vacía o cortada.
-    extra: { reasoning_effort: "none" },
   });
 }
 
