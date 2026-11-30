@@ -45,7 +45,7 @@ function PortfolioHistory({ portfolio }: { portfolio: Portfolio }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [open, setOpen] = useState<string | null>(null);
 
-  if (operations.state === "loading") return <Status>Cargando historial…</Status>;
+  if (operations.state === "loading") return <Status variant="list">Cargando historial…</Status>;
   if (operations.state === "error") return <ErrorBox message={operations.message} onRetry={reload} />;
   if (operations.data.length === 0) {
     return (

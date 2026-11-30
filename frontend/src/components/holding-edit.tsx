@@ -43,7 +43,7 @@ function LoadHolding({ portfolio, id }: { portfolio: Portfolio; id: string }) {
   // No hay GET de un solo lote: se busca en el listado del portfolio.
   const [holdings, , reload] = useLoad(() => api.listHoldings(portfolio.id), [portfolio.id]);
 
-  if (holdings.state === "loading") return <Status>Cargando tenencia…</Status>;
+  if (holdings.state === "loading") return <Status variant="form">Cargando tenencia…</Status>;
   if (holdings.state === "error") return <ErrorBox message={holdings.message} onRetry={reload} />;
 
   const holding = holdings.data.find((h) => h.id === id);

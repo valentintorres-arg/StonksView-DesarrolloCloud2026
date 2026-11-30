@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ErrorBox, Status } from "@/components/feedback";
+import { ErrorBox, Skeleton, Status } from "@/components/feedback";
 import { PortfolioGate } from "@/components/portfolio-gate";
 import { api, type MarketQuote, type Portfolio, type PriceAlert } from "@/lib/api";
 import { alertDistance, splitAlerts } from "@/lib/alert-distance";
@@ -351,7 +351,7 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
         </div>
       </form>
 
-      {data.state === "loading" && <Status>Cargando alertas…</Status>}
+      {data.state === "loading" && <Status variant="list">Cargando alertas…</Status>}
       {data.state === "error" && <ErrorBox message={data.message} onRetry={reload} />}
       {data.state === "ready" && data.data.length === 0 && (
         <div className="rounded-lg border border-dashed border-neutral-300 px-6 py-8 text-center text-sm dark:border-neutral-700">
@@ -434,7 +434,10 @@ function AlertLists({
         {showDistance && (
           <td className="px-3 py-3 tabular-nums">
             {market.state === "loading" ? (
-              <span className="text-xs text-neutral-500">Cargando…</span>
+              <span role="status">
+                <span className="sr-only">Cargando…</span>
+                <Skeleton className="h-3.5 w-24" />
+              </span>
             ) : !price || !distance ? (
               <span className="text-xs text-neutral-500">Sin precio en {currency}</span>
             ) : (

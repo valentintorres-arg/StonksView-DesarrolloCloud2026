@@ -33,7 +33,7 @@ const SECTIONS: Array<{ href: string; label: string; icon: ComponentType<SVGProp
 ];
 
 const ICON_BUTTON =
-  "grid h-8 w-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100";
+  "grid h-9 w-9 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100";
 
 function useActive() {
   const pathname = usePathname();
@@ -60,13 +60,14 @@ export function AppHeader() {
           </button>
         </div>
       )}
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-surface dark:border-neutral-800">
-        <div className="mx-auto flex h-14 w-full max-w-7xl items-stretch justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-stretch gap-8">
+      {/* Barra translúcida: el contenido se ve pasar por detrás al hacer scroll. */}
+      <header className="sticky top-0 z-30 border-b border-neutral-200/70 bg-surface/80 backdrop-blur-xl backdrop-saturate-150 dark:border-neutral-800/70">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-6 lg:gap-10">
             <Link href="/" aria-label="StonksView, ir al dashboard" className="flex items-center">
-              <Logo className="text-[15px]" />
+              <Logo className="text-base" />
             </Link>
-            <nav aria-label="Principal" className="hidden items-stretch gap-6 text-sm md:flex">
+            <nav aria-label="Principal" className="hidden items-center gap-1 text-sm md:flex">
               {SECTIONS.map(({ href, label }) => {
                 const active = isActive(href);
                 return (
@@ -74,10 +75,10 @@ export function AppHeader() {
                     key={href}
                     href={href}
                     aria-current={active ? "page" : undefined}
-                    className={`-mb-px flex items-center border-b-2 transition-colors ${
+                    className={`rounded-full px-3.5 py-2 font-medium ${
                       active
-                        ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
-                        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                        ? "bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
+                        : "text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100"
                     }`}
                   >
                     {label}
@@ -94,7 +95,7 @@ export function AppHeader() {
             >
               {email}
             </Link>
-            <InstallButton className="mr-1 rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-neutral-100" />
+            <InstallButton className="mr-1 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-neutral-100" />
             <ThemeToggle />
             <button type="button" onClick={() => void signOut()} aria-label="Cerrar sesión" title="Cerrar sesión" className={ICON_BUTTON}>
               <LogoutIcon width={17} height={17} />
@@ -102,7 +103,7 @@ export function AppHeader() {
             <Link
               href="/tenencias/nueva/"
               aria-label="Nueva tenencia"
-              className="ml-2 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md bg-neutral-900 px-3 text-[13px] font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
+              className="ml-2 inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-700 px-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 sm:px-4"
             >
               <PlusIcon width={15} height={15} />
               <span className="hidden sm:inline">Nueva tenencia</span>
@@ -114,7 +115,7 @@ export function AppHeader() {
       <nav
         data-mobile-nav
         aria-label="Principal (celular)"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden dark:border-neutral-800"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200/70 bg-surface/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:hidden dark:border-neutral-800/70"
       >
         <ul className="grid grid-cols-5">
           {SECTIONS.map(({ href, label, icon: Icon }) => {
@@ -124,13 +125,18 @@ export function AppHeader() {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`-mt-px flex flex-col items-center gap-0.5 border-t-2 pb-2 pt-2 text-[10.5px] ${
-                    active
-                      ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
-                      : "border-transparent text-neutral-500"
+                  className={`flex flex-col items-center gap-1 pb-2 pt-2 text-[10.5px] ${
+                    active ? "font-semibold text-neutral-900 dark:text-neutral-100" : "text-neutral-500"
                   }`}
                 >
-                  <Icon width={20} height={20} strokeWidth={1.6} />
+                  {/* El ícono activo va dentro de una pastilla, como en las apps nativas. */}
+                  <span
+                    className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${
+                      active ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : ""
+                    }`}
+                  >
+                    <Icon width={20} height={20} strokeWidth={active ? 2 : 1.6} />
+                  </span>
                   <span className="max-w-full truncate px-0.5">{label}</span>
                 </Link>
               </li>

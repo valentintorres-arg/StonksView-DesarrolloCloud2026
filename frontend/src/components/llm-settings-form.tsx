@@ -6,6 +6,7 @@
 // el chat no funcionan.
 
 import { useEffect, useState } from "react";
+import { InlineLoading } from "@/components/feedback";
 import { api } from "@/lib/api";
 import { isDemo } from "@/lib/demo";
 import { type LlmProvider, type LlmSettingsView, MODEL_SUGGESTIONS, PROVIDERS } from "@/lib/llm-settings";
@@ -42,9 +43,7 @@ export function LlmSettingsForm() {
       {isDemo() ? (
         <p className="mt-4 text-sm text-neutral-500">No disponible en el modo demo.</p>
       ) : settings.state === "loading" ? (
-        <p role="status" className="mt-4 text-sm text-neutral-500">
-          Cargando…
-        </p>
+        <InlineLoading label="Cargando tu configuración de IA…" lines={3} className="mt-4" />
       ) : settings.state === "error" ? (
         <p role="alert" className="mt-4 text-sm text-neutral-500">
           No se pudo cargar tu configuración de IA.{" "}

@@ -19,8 +19,15 @@ export interface EmptyAction {
 
 export function EmptyState({ title, children, actions }: { title: string; children: ReactNode; actions: EmptyAction[] }) {
   return (
-    <section className="mx-auto mt-10 max-w-lg rounded-lg border border-dashed border-neutral-300 px-6 py-10 text-center dark:border-neutral-700">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="mx-auto mt-10 max-w-lg rounded-lg border border-dashed border-neutral-300 px-6 py-12 text-center dark:border-neutral-700">
+      {/* Ilustración simple: el ícono de la app sobre un círculo. */}
+      <span aria-hidden className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 17l6-6 4 4 8-8" />
+          <path d="M14 7h7v7" />
+        </svg>
+      </span>
+      <h2 className="text-xl font-bold">{title}</h2>
       <div className="mt-2 text-sm text-neutral-500">{children}</div>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {actions.map((a) => (
@@ -29,8 +36,8 @@ export function EmptyState({ title, children, actions }: { title: string; childr
             href={a.href}
             className={
               a.primary
-                ? "rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-                : "rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+                ? "rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                : "rounded-full bg-neutral-100 px-5 py-2.5 text-sm font-medium hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800"
             }
           >
             {a.label}

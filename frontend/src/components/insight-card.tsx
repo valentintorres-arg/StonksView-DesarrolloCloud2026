@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { InlineLoading } from "@/components/feedback";
 import { api, ApiError, type Insight, needsLlmKey } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { errorMessage, useLoad } from "@/lib/use-load";
@@ -50,9 +51,12 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
 
       <div className="mt-3 text-sm" aria-live="polite">
         {pending ? (
-          <p className="text-neutral-500">Generando el insight a partir de tus métricas…</p>
+          <div>
+            <p className="text-neutral-500">Generando el insight a partir de tus métricas…</p>
+            <InlineLoading label="Generando" lines={3} />
+          </div>
         ) : latest.state === "loading" ? (
-          <p className="text-neutral-500">Cargando el último insight…</p>
+          <InlineLoading label="Cargando el último insight…" lines={3} className="" />
         ) : latest.state === "error" ? (
           <p className="text-neutral-500">
             No se pudo cargar el último insight.{" "}
@@ -109,7 +113,7 @@ function InsightHistory({ portfolioId }: { portfolioId: string }) {
   return (
     <div id="insight-history" className="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Insights anteriores</h3>
-      {history.state === "loading" && <p className="mt-2 text-sm text-neutral-500">Cargando…</p>}
+      {history.state === "loading" && <InlineLoading label="Cargando el historial de insights…" className="mt-2" />}
       {history.state === "error" && (
         <p className="mt-2 text-sm text-neutral-500">
           No se pudo cargar el historial.{" "}

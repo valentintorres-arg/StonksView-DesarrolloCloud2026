@@ -50,10 +50,27 @@ export function AuthForm(props: AuthFormProps) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm rounded-lg border border-neutral-200 p-8 dark:border-neutral-800">
-        <Logo className="text-base" />
-        <h1 className="mt-6 text-2xl font-bold">{props.title}</h1>
+    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      {/* Panel de marca: solo en pantallas grandes. */}
+      <aside
+        aria-hidden
+        className="relative hidden overflow-hidden bg-neutral-950 p-12 text-white lg:flex lg:flex-col lg:justify-between"
+      >
+        <Logo className="text-lg text-white" />
+        <div className="relative z-10 max-w-md">
+          <p className="text-5xl font-bold leading-[1.05] tracking-tight">Todo tu patrimonio, en un solo lugar.</p>
+          <p className="mt-5 text-lg text-neutral-400">
+            Exchanges, wallets, brokers y bancos, consolidados. Transferí entre tus sedes sin romper el costo base.
+          </p>
+        </div>
+        <p className="relative z-10 text-sm text-neutral-500">StonksView · UTN FRLP</p>
+        <div className="pointer-events-none absolute -bottom-40 -right-40 h-[28rem] w-[28rem] rounded-full bg-emerald-700/30 blur-3xl" />
+      </aside>
+
+      <div className="flex items-center justify-center px-4 py-12 sm:px-8">
+      <div className="w-full max-w-sm">
+        <Logo className="text-base lg:hidden" />
+        <h1 className="mt-6 text-2xl font-bold lg:mt-0">{props.title}</h1>
         <p className="mt-1 text-sm text-neutral-500">{props.subtitle}</p>
 
         {props.notice}
@@ -70,7 +87,7 @@ export function AuthForm(props: AuthFormProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-neutral-700"
+              className="mt-1.5 w-full rounded-md border border-neutral-300 bg-transparent px-4 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-neutral-700"
             />
           </div>
           <div>
@@ -85,7 +102,7 @@ export function AuthForm(props: AuthFormProps) {
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-neutral-700"
+              className="mt-1.5 w-full rounded-md border border-neutral-300 bg-transparent px-4 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-neutral-700"
             />
           </div>
 
@@ -98,7 +115,7 @@ export function AuthForm(props: AuthFormProps) {
           <button
             type="submit"
             disabled={pending}
-            className="w-full rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full rounded-md bg-emerald-700 px-4 py-3 text-[15px] font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? props.pendingLabel : props.submitLabel}
           </button>
@@ -128,6 +145,7 @@ export function AuthForm(props: AuthFormProps) {
             Estado del servicio
           </Link>
         </p>
+      </div>
       </div>
     </main>
   );

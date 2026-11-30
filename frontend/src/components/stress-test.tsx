@@ -33,7 +33,7 @@ function Simulator({ portfolio }: { portfolio: Portfolio }) {
   const [dashboard, , reload] = useLoad(() => api.dashboard(portfolio.id), [portfolio.id]);
   const [shocks, setShocks] = useState<Shocks>(EMPTY);
 
-  if (dashboard.state === "loading") return <Status>Cargando tu cartera…</Status>;
+  if (dashboard.state === "loading") return <Status variant="dashboard">Cargando tu cartera…</Status>;
   if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
 
   const currency = portfolio.baseCurrency;

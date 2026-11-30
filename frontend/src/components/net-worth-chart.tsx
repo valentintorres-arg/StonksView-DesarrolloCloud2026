@@ -7,7 +7,7 @@
 // realizada. Cada punto se puede elegir para ver el detalle de esa foto.
 
 import { useState } from "react";
-import { ErrorBox, Status } from "@/components/feedback";
+import { ErrorBox, Skeleton } from "@/components/feedback";
 import { IndexComparison } from "@/components/index-comparison";
 import { api, type Snapshot } from "@/lib/api";
 import { assetClassLabel, dateTime, money, quantity, signedMoney } from "@/lib/format";
@@ -62,7 +62,12 @@ export function NetWorthChart({ portfolioId, currency }: { portfolioId: string; 
         </p>
       )}
 
-      {snapshots.state === "loading" && <Status>Cargando fotos…</Status>}
+      {snapshots.state === "loading" && (
+        <div role="status" className="mt-4">
+          <span className="sr-only">Cargando fotos…</span>
+          <Skeleton className="h-48 w-full rounded-lg" />
+        </div>
+      )}
       {snapshots.state === "error" && <ErrorBox message={snapshots.message} onRetry={reload} />}
       {snapshots.state === "ready" && (
         <Body

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { assetHref } from "@/components/asset-detail";
+import { InlineLoading } from "@/components/feedback";
 import { api, type MarketQuote } from "@/lib/api";
 import { assetClassLabel, money, percent } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
@@ -157,7 +158,7 @@ export function TopMovers({ currency }: { currency: string }) {
           Ver mercado
         </Link>
       </div>
-      {market.state === "loading" && <p className="mt-3 text-sm text-neutral-500">Cargando variaciones…</p>}
+      {market.state === "loading" && <InlineLoading label="Cargando variaciones…" lines={3} />}
       {market.state === "error" && <p className="mt-3 text-sm text-neutral-500">No se pudieron cargar las variaciones.</p>}
       {market.state === "ready" && movers.length === 0 && (
         <p className="mt-3 text-sm text-neutral-500">Ninguna de tus tenencias tiene variación de 24 h disponible.</p>
