@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { positionKey } from "@/components/holdings";
+import { assetHref } from "@/components/asset-detail";
 import { api, type MarketQuote } from "@/lib/api";
 import { assetClassLabel, money, percent } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
@@ -169,7 +169,7 @@ export function TopMovers({ currency }: { currency: string }) {
             return (
               <li key={`${q.assetClass}:${q.symbol}`}>
                 <Link
-                  href={`/tenencias/?activo=${encodeURIComponent(positionKey(q))}`}
+                  href={assetHref(q.symbol, q.assetClass)}
                   className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-neutral-100 dark:hover:bg-neutral-900"
                 >
                   <span className="min-w-0 flex-1">

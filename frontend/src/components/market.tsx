@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { assetHref } from "@/components/asset-detail";
 import { ErrorBox, Status } from "@/components/feedback";
 import { api, type MarketQuote } from "@/lib/api";
 import { assetClassLabel, dateTime, money, percent } from "@/lib/format";
@@ -438,7 +440,9 @@ function MarketRow({
       </td>
       <td className="px-3 py-3">
         <div className="flex items-center gap-2">
-          <span className="font-semibold">{item.symbol}</span>
+          <Link href={assetHref(item.symbol, item.assetClass)} className="font-semibold hover:underline">
+            {item.symbol}
+          </Link>
           {item.inPortfolio && (
             <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
               En cartera
