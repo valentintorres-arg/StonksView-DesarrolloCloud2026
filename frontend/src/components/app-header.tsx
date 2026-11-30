@@ -20,6 +20,7 @@ import {
   SunIcon,
   SystemIcon,
 } from "@/components/icons";
+import { InstallButton } from "@/components/pwa";
 import { useAuth } from "@/lib/auth";
 import { applyTheme, readTheme, subscribeTheme, type ThemeChoice } from "@/lib/theme";
 
@@ -89,6 +90,7 @@ export function AppHeader() {
             <span className="mr-2 hidden max-w-56 truncate text-xs text-neutral-500 xl:inline" title={email ?? undefined}>
               {email}
             </span>
+            <InstallButton className="mr-1 rounded-md border border-neutral-200 px-2.5 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:border-neutral-800 dark:hover:bg-neutral-900 dark:hover:text-neutral-100" />
             <ThemeToggle />
             <button type="button" onClick={() => void signOut()} aria-label="Cerrar sesión" title="Cerrar sesión" className={ICON_BUTTON}>
               <LogoutIcon width={17} height={17} />
