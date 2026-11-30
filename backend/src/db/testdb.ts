@@ -24,6 +24,7 @@ const SUPABASE_SHIM = `
 
   create schema auth;
   grant usage on schema auth to anon, authenticated, service_role;
+  create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(
       coalesce(

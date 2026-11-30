@@ -3,7 +3,7 @@
 // Los montos llegan como string decimal exacto; se formatean solo al mostrar.
 
 import { DemoReadOnlyError, demoResponse, isDemo } from "./demo";
-import { llmOverride } from "./llm-settings";
+import type { LlmSettingsView, SaveLlmSettings } from "./llm-settings";
 import { getSupabase } from "./supabase";
 
 export interface Portfolio {
@@ -357,9 +357,17 @@ export class ApiError extends Error {
     readonly issues: string[] = [],
     // Detalle por línea para importación CSV (400).
     readonly errors: CsvLineError[] = [],
+    // Código de error de la API (por ejemplo "llm_key_missing").
+    readonly code: string | null = null,
   ) {
     super(message);
   }
+}
+
+// El insight o el chat necesitan que el usuario cargue (o vuelva a cargar) su
+// clave de IA en Mi cuenta.
+export function needsLlmKey(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === "llm_key_missing" || error.code === "llm_key_unreadable");
 }
 
 export interface MarketQuote {
@@ -438,6 +446,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       body?.message ?? "La API respondió con un error.",
       Array.isArray(body?.issues) ? body.issues : [],
       Array.isArray(body?.errors) ? body.errors : [],
+      typeof body?.error === "string" ? body.error : null,
     );
   }
   return body as T;
@@ -478,7 +487,7 @@ export const api = {
   askPortfolio: (portfolioId: string, question: string, history: ChatTurn[]) =>
     request<ChatReply>(
       `/portfolios/${encodeURIComponent(portfolioId)}/chat`,
-      { method: "POST", body: JSON.stringify({ question, history, llm: llmOverride() }) },
+      { method: "POST", body: JSON.stringify({ question, history }) },
     ),
   listIncome: (portfolioId: string) =>
     request<{ items: Income[]; summary: IncomeSummary }>(`/portfolios/${encodeURIComponent(portfolioId)}/income`),
@@ -492,10 +501,12 @@ export const api = {
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
   generateInsight: (portfolioId: string) =>
-    request<Insight>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`, {
-      method: "POST",
-      body: JSON.stringify({ llm: llmOverride() }),
-    }),
+    request<Insight>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`, { method: "POST", body: "{}" }),
+  // Clave de IA del usuario (Mi cuenta). La API nunca devuelve la clave.
+  getLlmSettings: () => request<LlmSettingsView>("/me/llm"),
+  saveLlmSettings: (settings: SaveLlmSettings) =>
+    request<LlmSettingsView>("/me/llm", { method: "POST", body: JSON.stringify(settings) }),
+  deleteLlmSettings: () => request<LlmSettingsView>("/me/llm", { method: "DELETE" }),
   listAlerts: (portfolioId: string) =>
     request<PriceAlert[]>(`/portfolios/${encodeURIComponent(portfolioId)}/alerts`),
   createAlert: (portfolioId: string, alert: NewPriceAlert) =>

@@ -27,7 +27,7 @@ flowchart LR
     end
 
     subgraph "Servicios de terceros"
-        F[LLM open-source<br/>vía API de Groq]
+        F[LLM del usuario<br/>Groq o Gemini]
         G[APIs de precios<br/>CoinGecko · Yahoo Finance]
         I[Web Push<br/>servicio del navegador]
     end
@@ -110,7 +110,7 @@ flowchart LR
 | Precios | CoinGecko y Yahoo Finance (APIs públicas, sin clave), cacheados en `price_cache` | Valuación automática con 5 minutos de vigencia y degradación al último precio guardado. |
 | Scheduler | Amazon EventBridge Scheduler | Invoca la Lambda de chequeo de alertas sin un proceso persistente. |
 | Notificaciones | Web Push (`web-push`, VAPID keys) | Estándar del navegador, sin servicio de notificaciones separado para este volumen. |
-| IA | Modelo open-source (Llama) servido por la API de Groq | Sin costo por token de un proveedor cerrado y con baja latencia; el modelo no se autohospeda, se consume por API con timeout corto y degradación a "no disponible". |
+| IA | Groq o Google Gemini, con la API key de cada usuario (cargada en *Mi cuenta*, cifrada con AES-256-GCM en `user_llm_settings`) | El servidor no paga ni comparte una clave: cada usuario usa su propio cupo gratis. Se consume por API con timeout corto y degradación a "no disponible". |
 | CI/CD | GitHub Actions | CI (lint, typecheck, tests, `sam validate` y build) en cada PR; deploy al mergear a `main` (SAM + frontend a S3 + invalidación de CloudFront + verificación de `/health`). Se usan access keys de un usuario IAM acotado a recursos `stonksview-*`, porque la SCP del plan free de AWS bloquea crear el proveedor OIDC. |
 | Observabilidad | Amazon CloudWatch | Logs de cada Lambda; alarma de errores y dashboard básico (tarea 2.4). |
 

@@ -1,12 +1,26 @@
 // Lambda del insight con IA (tarea 4.2): POST para generar uno y GET para el
-// último. Va aparte de la de portfolios porque necesita más timeout (la IA
-// puede tardar hasta 10 s) y es la única que recibe GROQ_API_KEY.
+// último, el chat y la clave de IA del usuario (/me/llm). Va aparte de la de
+// portfolios porque necesita más timeout (la IA puede tardar hasta 10 s) y es
+// la única que recibe LLM_KEY_ENCRYPTION_KEY.
+//
+// El insight y el chat usan la clave que cada usuario carga en "Mi cuenta":
+// sin clave, responden 409 llm_key_missing y el frontend le muestra dónde
+// cargarla.
 
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
 import { askPortfolio } from "../core/chat";
 import { generateInsight, type InsightStore, latestInsight, listInsights, type Llm } from "../core/insights";
 import type { Outcome } from "../core/rpc";
-import { llmFromEnv, llmFromOverride, parseLlmOverride } from "./groq";
+import {
+  deleteLlmSettings,
+  getLlmSettings,
+  type KeyCipher,
+  type LlmSettingsStore,
+  resolveUserLlm,
+  saveLlmSettings,
+} from "../core/llm-settings";
+import { llmForUser } from "./groq";
+import { cipherFromEnv, supabaseLlmSettingsStore } from "./llm-settings";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import { supabaseInsightStore } from "./insight-store";
@@ -18,6 +32,22 @@ import { supabaseForUser } from "./supabase";
 
 export interface InsightStores extends Stores {
   insights: InsightStore;
+  llmSettings: LlmSettingsStore;
+}
+
+// El LLM del usuario para este pedido, o la respuesta de error (sin clave,
+// clave ilegible, cifrado sin configurar).
+export type LlmResolver = (
+  stores: InsightStores,
+  onError: (error: unknown) => void,
+) => Promise<{ ok: true; llm: Llm } | { ok: false; outcome: Outcome<unknown> }>;
+
+export function userLlmResolver(cipher: KeyCipher | null): LlmResolver {
+  return async (stores, onError) => {
+    const resolved = await resolveUserLlm(stores.llmSettings, cipher, onError);
+    if (!resolved.ok) return resolved;
+    return { ok: true, llm: llmForUser(resolved.provider, resolved.apiKey, resolved.model) };
+  };
 }
 
 export const ROUTES = [
@@ -25,9 +55,16 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/insights/latest",
   "GET /portfolios/{portfolioId}/insights",
   "POST /portfolios/{portfolioId}/chat",
+  "GET /me/llm",
+  "POST /me/llm",
+  "DELETE /me/llm",
 ] as const;
 
-export function createHandler(storesFor: (token: string) => InsightStores, llm: Llm | null): APIGatewayProxyHandlerV2 {
+export function createHandler(
+  storesFor: (token: string) => InsightStores,
+  cipher: KeyCipher | null,
+  resolveLlm: LlmResolver = userLlmResolver(cipher),
+): APIGatewayProxyHandlerV2 {
   return async (event) => {
     const request = readAuthenticatedJson(event);
     if (!request.ok) return request.response;
@@ -35,22 +72,26 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
     const stores = storesFor(request.token);
     const onError = (error: unknown) => console.error(`${event.routeKey} falló`, error);
     const portfolioId = event.pathParameters?.portfolioId;
-    // Modelo elegido por el usuario (opcional): se usa solo para este pedido.
-    const { llm: override, ...body } = (request.body && typeof request.body === "object" ? request.body : {}) as Record<string, unknown>;
-    const requestLlm = llmFromOverride(parseLlmOverride(override)) ?? llm;
+    const body = request.body;
     let outcome: Outcome<unknown>;
 
     switch (event.routeKey) {
-      case "POST /portfolios/{portfolioId}/insights":
+      case "POST /portfolios/{portfolioId}/insights": {
+        const resolved = await resolveLlm(stores, onError);
+        if (!resolved.ok) {
+          outcome = resolved.outcome;
+          break;
+        }
         outcome = await generateInsight(portfolioId, {
           portfolios: stores.portfolios,
           prices: stores.prices,
           refresh: priceRefresher(stores),
           insights: stores.insights,
-          llm: requestLlm,
+          llm: resolved.llm,
           onError,
         });
         break;
+      }
       case "GET /portfolios/{portfolioId}/insights/latest":
         outcome = await latestInsight(portfolioId, stores.portfolios, stores.insights, onError);
         break;
@@ -58,17 +99,35 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
         outcome = await listInsights(portfolioId, stores.portfolios, stores.insights, onError);
         break;
       // Chat con IA sobre el portfolio (tarea 5.18).
-      case "POST /portfolios/{portfolioId}/chat":
-        outcome = stores.operations
-          ? await askPortfolio(portfolioId, body, {
-              portfolios: stores.portfolios,
-              prices: stores.prices,
-              refresh: priceRefresher(stores),
-              operations: stores.operations,
-              llm: requestLlm,
-              onError,
-            })
-          : { status: 500, body: { error: "internal_error", message: "El chat no está disponible" } };
+      case "POST /portfolios/{portfolioId}/chat": {
+        if (!stores.operations) {
+          outcome = { status: 500, body: { error: "internal_error", message: "El chat no está disponible" } };
+          break;
+        }
+        const resolved = await resolveLlm(stores, onError);
+        if (!resolved.ok) {
+          outcome = resolved.outcome;
+          break;
+        }
+        outcome = await askPortfolio(portfolioId, body, {
+          portfolios: stores.portfolios,
+          prices: stores.prices,
+          refresh: priceRefresher(stores),
+          operations: stores.operations,
+          llm: resolved.llm,
+          onError,
+        });
+        break;
+      }
+      // Clave de IA del usuario ("Mi cuenta"). Nunca se devuelve la clave.
+      case "GET /me/llm":
+        outcome = await getLlmSettings(stores.llmSettings, onError);
+        break;
+      case "POST /me/llm":
+        outcome = await saveLlmSettings(body, stores.llmSettings, cipher, onError);
+        break;
+      case "DELETE /me/llm":
+        outcome = await deleteLlmSettings(stores.llmSettings, onError);
         break;
       default:
         outcome = { status: 404, body: { error: "not_found", message: "Ruta inexistente" } };
@@ -89,6 +148,7 @@ export const handler = withRequestLog(
       ...priceDeps,
       insights: supabaseInsightStore(client),
       operations: supabaseOperationsStore(client),
+      llmSettings: supabaseLlmSettingsStore(client),
     };
-  }, llmFromEnv()),
+  }, cipherFromEnv()),
 );

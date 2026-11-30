@@ -19,9 +19,11 @@ name: Deploy
 # AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY del environment production.
 # SUPABASE_SERVICE_ROLE_KEY también va como secret de production: la Lambda de
 # portfolios la usa solo para escribir price_cache (tarea 4.4).
-# GROQ_API_KEY también va como secret de production: solo la recibe la Lambda
-# del insight (tarea 4.2). GEMINI_API_KEY (opcional, secret de production)
-# hace que el insight use Gemini en lugar de Groq.
+# IA: el servidor no tiene una clave de Groq ni de Gemini. Cada usuario carga
+# la suya en "Mi cuenta" y se guarda cifrada en la base con
+# LLM_KEY_ENCRYPTION_KEY (secret de production, 32 bytes en base64:
+# `openssl rand -base64 32`). Si cambia, los usuarios tienen que volver a
+# cargar su clave. Sin ella, el insight y el chat responden 503.
 # Observabilidad (tarea 2.4): el stack crea la alarma stonksview-api-5xx y el
 # dashboard stonksview-api; la policy necesita cloudwatch:PutMetricAlarm,
 # DeleteAlarms, DescribeAlarms, PutDashboard, GetDashboard y DeleteDashboards
@@ -114,7 +116,7 @@ jobs:
                 BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
           fi
           echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
-      # Los parámetros opcionales (service role, Groq, email de alarma) solo se
+      # Los parámetros opcionales (service role, cifrado de claves de IA, email de alarma) solo se
       # pasan si tienen valor: SAM rechaza "Clave=" vacío, y si se omiten el
       # template usa su Default "". En un stack ya creado, SAM conserva el valor
       # anterior del parámetro omitido. Los valores llegan por env, no
@@ -126,8 +128,7 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LLM_KEY_ENCRYPTION_KEY: ${{ secrets.LLM_KEY_ENCRYPTION_KEY }}
           ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
@@ -142,8 +143,11 @@ jobs:
             "SupabaseAnonKey=$SUPABASE_ANON_KEY"
           )
           [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && params+=("SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY")
-          [ -n "$GROQ_API_KEY" ] && params+=("GroqApiKey=$GROQ_API_KEY")
-          [ -n "$GEMINI_API_KEY" ] && params+=("GeminiApiKey=$GEMINI_API_KEY")
+          if [ -n "$LLM_KEY_ENCRYPTION_KEY" ]; then
+            params+=("LlmKeyEncryptionKey=$LLM_KEY_ENCRYPTION_KEY")
+          else
+            echo "::warning::Sin LLM_KEY_ENCRYPTION_KEY los usuarios no pueden guardar su clave de IA (insight y chat responden 503)"
+          fi
           [ -n "$ALARM_EMAIL" ] && params+=("AlarmEmail=$ALARM_EMAIL")
           # Web Push necesita el par completo: con una sola clave no firma nada.
           if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then

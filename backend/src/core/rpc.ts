@@ -22,9 +22,13 @@ export type ErrorCode =
   | "conflict"
   | "unprocessable"
   | "rate_limited"
-  | "internal_error";
+  | "internal_error"
+  // Clave de IA del usuario (core/llm-settings.ts).
+  | "llm_key_missing"
+  | "llm_key_unreadable"
+  | "unavailable";
 
-export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500;
+export type ErrorStatus = 400 | 401 | 403 | 404 | 409 | 422 | 429 | 500 | 503;
 
 export interface ErrorBody {
   error: ErrorCode;

@@ -2,7 +2,8 @@
 // Genera los archivos de entorno para desarrollo local a partir de las
 // variables del repo en GitHub:
 //
-//   .env                 -> SUPABASE_URL, SUPABASE_ANON_KEY (API local y Lambdas)
+//   .env                 -> SUPABASE_URL, SUPABASE_ANON_KEY (API local y Lambdas) y,
+//                           si falta, una LLM_KEY_ENCRYPTION_KEY nueva para local
 //   frontend/.env.local  -> NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL,
 //                           NEXT_PUBLIC_SUPABASE_ANON_KEY
 //
@@ -11,7 +12,7 @@
 //   node scripts/setup-env.mjs
 //
 // Solo lee variables públicas: los secrets de GitHub (service_role,
-// DATABASE_URL, Groq) no se pueden leer fuera de Actions y se comparten por
+// DATABASE_URL) no se pueden leer fuera de Actions y se comparten por
 // canal seguro. Si los archivos ya existen, actualiza solo estas claves y
 // deja el resto como está (por ejemplo, un DATABASE_URL cargado a mano).
 //
@@ -19,6 +20,7 @@
 // GitHub (útil si no tenés acceso al repo con gh).
 
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,10 +62,20 @@ function main() {
     throw new Error(`SUPABASE_URL no parece una URL de Supabase: ${supabaseUrl}`);
   }
 
+  // Clave maestra para cifrar las claves de IA de los usuarios: se genera una
+  // sola vez por máquina y no se pisa (si cambiara, las claves ya cargadas en
+  // local dejarían de poder leerse).
+  const envPath = join(ROOT, ".env");
+  const current = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
+  const hasMasterKey = /^LLM_KEY_ENCRYPTION_KEY=\S+/m.test(current);
   upsertEnvFile(
-    join(ROOT, ".env"),
-    "# Generado por scripts/setup-env.mjs. Ver .env.example.\n# Los secretos (service_role, DATABASE_URL, Groq) se agregan a mano.\n",
-    { SUPABASE_URL: supabaseUrl, SUPABASE_ANON_KEY: anonKey },
+    envPath,
+    "# Generado por scripts/setup-env.mjs. Ver .env.example.\n# Los secretos (service_role, DATABASE_URL) se agregan a mano.\n",
+    {
+      SUPABASE_URL: supabaseUrl,
+      SUPABASE_ANON_KEY: anonKey,
+      ...(hasMasterKey ? {} : { LLM_KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64") }),
+    },
   );
   upsertEnvFile(
     join(ROOT, "frontend", ".env.local"),

@@ -254,3 +254,16 @@ model Income {
   @@index([userId])
   @@map("income")
 }
+
+// Clave de IA de cada usuario (09userllmsettings). La API key va cifrada con
+// AES-256-GCM por el backend (LLM_KEY_ENCRYPTION_KEY); nunca se devuelve.
+model UserLlmSettings {
+  userId           String   @id @default(dbgenerated("auth.uid()")) @map("user_id") @db.Uuid // references auth.users(id) on delete cascade
+  provider         String // check: in ('groq','gemini')
+  model            String? // check: model ~ '^[A-Za-z0-9_.:/-]{1,100}$'
+  apiKeyCiphertext String   @map("api_key_ciphertext") // check: char_length <= 1000
+  keyLast4         String   @map("key_last4") // check: char_length(key_last4) = 4
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("user_llm_settings")
+}

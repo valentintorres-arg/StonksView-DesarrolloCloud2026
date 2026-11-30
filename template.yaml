@@ -24,28 +24,16 @@ Parameters:
     Description: >-
       Clave service_role de Supabase (SUPABASE_SERVICE_ROLE_KEY). SECRETA. Solo la reciben
       PortfoliosFunction e InsightsFunction, para escribir price_cache. Vacía: los precios se usan sin cachearse.
-  GroqApiKey:
+  # El servidor no tiene una clave de IA propia: cada usuario carga la suya
+  # (Groq o Gemini) en "Mi cuenta" y se guarda cifrada con esta clave maestra.
+  LlmKeyEncryptionKey:
     Type: String
     NoEcho: true
     Default: ""
     Description: >-
-      API key de Groq (GROQ_API_KEY). SECRETA. Solo la recibe InsightsFunction. Vacía: el
-      insight responde no_disponible.
-  GeminiApiKey:
-    Type: String
-    NoEcho: true
-    Default: ""
-    Description: >-
-      API key de Google Gemini (GEMINI_API_KEY). SECRETA. Si está, el insight usa Gemini en
-      lugar de Groq. Solo la recibe InsightsFunction.
-  GeminiModel:
-    Type: String
-    Default: gemini-flash-lite-latest
-    Description: Modelo de Gemini para el insight (GEMINI_MODEL).
-  GroqModel:
-    Type: String
-    Default: llama-3.3-70b-versatile
-    Description: Modelo de Groq para el insight (GROQ_MODEL).
+      Clave maestra para cifrar las API keys de IA de los usuarios (LLM_KEY_ENCRYPTION_KEY),
+      32 bytes en base64 (openssl rand -base64 32). SECRETA. Solo la recibe InsightsFunction.
+      Vacía: el insight y el chat responden 503 y no se pueden guardar claves.
   AlarmEmail:
     Type: String
     Default: ""
@@ -382,7 +370,7 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${PortfoliosFunction}
       RetentionInDays: 14
 
-  # Insight con IA (tarea 4.2). Función aparte: la llamada a Groq tiene un
+  # Insight con IA (tarea 4.2). Función aparte: la llamada a la IA tiene un
   # timeout de 10 s y la Lambda necesita margen para valuar y guardar.
   InsightsFunction:
     Type: AWS::Serverless::Function
@@ -391,10 +379,7 @@ Resources:
       Timeout: 20
       Environment:
         Variables:
-          GROQ_API_KEY: !Ref GroqApiKey
-          GROQ_MODEL: !Ref GroqModel
-          GEMINI_API_KEY: !Ref GeminiApiKey
-          GEMINI_MODEL: !Ref GeminiModel
+          LLM_KEY_ENCRYPTION_KEY: !Ref LlmKeyEncryptionKey
           SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
       Events:
         GenerateInsight:
@@ -421,6 +406,25 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/insights
             Method: GET
+        # Clave de IA del usuario ("Mi cuenta").
+        GetLlmSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /me/llm
+            Method: GET
+        SaveLlmSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /me/llm
+            Method: POST
+        DeleteLlmSettings:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /me/llm
+            Method: DELETE
     Metadata:
       BuildMethod: esbuild
       BuildProperties:
