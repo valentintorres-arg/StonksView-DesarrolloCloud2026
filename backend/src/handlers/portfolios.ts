@@ -19,6 +19,7 @@ import {
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
+import { deleteAccount, type AccountDeps } from "../core/account";
 import { listOperations, type OperationsStore } from "../core/operations";
 import { getPriceHistory, type HistoryCache, type HistoryProvider, type HistoryWriter } from "../core/price-history";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
@@ -48,6 +49,8 @@ export interface Stores extends PriceRefreshDeps {
   operations?: OperationsStore;
   // Historial de precio por activo (tarea 5.12).
   history?: { cache: HistoryCache; writer: HistoryWriter | null; providers: HistoryProvider[] };
+  // Borrar la cuenta (issue #117).
+  account?: Omit<AccountDeps, "portfolios" | "onError">;
 }
 
 const NO_SNAPSHOTS: Outcome<never> = {
@@ -74,6 +77,7 @@ export const ROUTES = [
   "DELETE /holdings/{holdingId}",
   "GET /market",
   "GET /market/history",
+  "DELETE /me",
   "GET /portfolios/{portfolioId}/snapshots",
   "POST /portfolios/{portfolioId}/snapshots",
   "GET /portfolios/{portfolioId}/operations",
@@ -113,6 +117,9 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return deleteHolding(params.holdingId, store, onError);
     case "POST /portfolios/{portfolioId}/holdings/import":
       return importHoldingsCsv(params.portfolioId, body, store as CsvImportStore, onError);
+    case "DELETE /me":
+      if (!stores.account) return Promise.resolve({ status: 500, body: { error: "internal_error", message: "El borrado de cuentas no está disponible" } });
+      return deleteAccount(body, { ...stores.account, portfolios: store, onError });
     case "GET /market/history":
       if (!stores.history) return Promise.resolve({ status: 500, body: { error: "internal_error", message: "El historial de precios no está disponible" } });
       return getPriceHistory(
@@ -169,6 +176,22 @@ export const handler = withRequestLog(
       snapshots: supabaseSnapshotStore(client),
       operations: supabaseOperationsStore(client),
       history: { cache: supabaseHistoryCache(client), writer: historyWriter, providers: historyProviders },
+      account: {
+        async currentUserId() {
+          const { data } = await client.auth.getUser(token);
+          return data.user?.id ?? null;
+        },
+        async deletePushSubscriptions() {
+          const { error } = await client.from("push_subscriptions").delete().not("id", "is", null);
+          if (error) throw new Error(`No se pudieron borrar las suscripciones: ${error.message}`);
+        },
+        deleteAuthUser: serviceClient
+          ? async (userId: string) => {
+              const { error } = await serviceClient.auth.admin.deleteUser(userId);
+              if (error) throw new Error(`No se pudo borrar el usuario: ${error.message}`);
+            }
+          : null,
+      },
       ...priceDeps,
     };
   }),
