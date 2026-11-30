@@ -34,7 +34,7 @@ function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
 
 export function AlertsScreen() {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10 lg:py-10">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Alertas de precio</h1>
         <PushToggleButton />
