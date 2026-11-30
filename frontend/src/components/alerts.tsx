@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ErrorBox, Status } from "@/components/feedback";
 import { PortfolioGate } from "@/components/portfolio-gate";
-import { api, type Portfolio, type PriceAlert } from "@/lib/api";
-import { ASSET_CLASS_OPTIONS, assetClassLabel, day, money } from "@/lib/format";
+import { api, type MarketQuote, type Portfolio, type PriceAlert } from "@/lib/api";
+import { alertDistance, splitAlerts } from "@/lib/alert-distance";
+import { ASSET_CLASS_OPTIONS, assetClassLabel, dateTime, money, percent } from "@/lib/format";
 import { errorMessage, useLoad } from "@/lib/use-load";
 
 interface SymbolSuggestion {
@@ -241,6 +243,8 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
     return Array.from(map.values()).sort((a, b) => a.symbol.localeCompare(b.symbol));
   }, [holdingsData, data]);
 
+  const heldAssets = new Set(holdingsData.state === "ready" ? holdingsData.data.map((h) => `${h.assetClass}:${h.symbol}`) : []);
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -349,62 +353,174 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
         <p className="text-sm text-neutral-500">Todavía no creaste ninguna alerta de precio.</p>
       )}
       {data.state === "ready" && data.data.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full text-sm">
-            <thead className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
-              <tr>
-                <th className="px-3 py-2 font-medium">Activo</th>
-                <th className="px-3 py-2 font-medium">Condición</th>
-                <th className="px-3 py-2 font-medium">Estado</th>
-                <th className="px-3 py-2 text-right font-medium">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.data.map((alert) => (
-                <tr key={alert.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-3">
-                    <span className="font-semibold">{alert.symbol}</span>
-                    <span className="block text-xs text-neutral-500">{assetClassLabel(alert.assetClass)}</span>
-                  </td>
-                  <td className="px-3 py-3 tabular-nums">
-                    {alert.condition === "above" ? "Mayor o igual a " : "Menor o igual a "}
-                    <strong>{money(alert.targetPrice, portfolio.baseCurrency)}</strong>
-                  </td>
-                  <td className="px-3 py-3">
-                    {alert.active ? (
-                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                        Activa
-                      </span>
-                    ) : alert.triggeredAt ? (
-                      <span className="text-xs text-neutral-500">Disparada el {day(alert.triggeredAt)}</span>
-                    ) : (
-                      <span className="text-xs text-neutral-500">Pausada</span>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right">
-                    <span className="inline-flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => void toggleActive(alert)}
-                        className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                      >
-                        {alert.active ? "Pausar" : "Reactivar"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void removeAlert(alert.id)}
-                        className="text-neutral-500 hover:text-red-700 hover:underline"
-                      >
-                        Borrar
-                      </button>
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <AlertLists
+          alerts={data.data}
+          currency={portfolio.baseCurrency}
+          heldAssets={heldAssets}
+          onToggle={(a) => void toggleActive(a)}
+          onRemove={(id) => void removeAlert(id)}
+        />
       )}
     </div>
+  );
+}
+
+// Activas y pausadas con la distancia al objetivo, y las disparadas aparte
+// (tarea 5.8). El precio actual sale de Mercado, pidiendo los activos de las
+// alertas. Cada activo que está en la cartera lleva a su posición.
+function AlertLists({
+  alerts,
+  currency,
+  heldAssets,
+  onToggle,
+  onRemove,
+}: {
+  alerts: PriceAlert[];
+  currency: string;
+  heldAssets: Set<string>;
+  onToggle: (alert: PriceAlert) => void;
+  onRemove: (alertId: string) => void;
+}) {
+  const assetsKey = [...new Set(alerts.map((a) => `${a.assetClass}:${a.symbol}`))].sort().join(",");
+  const [market] = useLoad(
+    () =>
+      api.market({
+        extra: assetsKey.split(",").map((k) => {
+          const [assetClass = "", symbol = ""] = k.split(":");
+          return { symbol, assetClass };
+        }),
+      }),
+    [assetsKey],
+  );
+  const quotes = new Map<string, MarketQuote>(
+    market.state === "ready" ? market.data.items.map((q) => [`${q.assetClass}:${q.symbol}`, q]) : [],
+  );
+  const { pending, triggered } = splitAlerts(alerts);
+
+  const row = (alert: PriceAlert, showDistance: boolean) => {
+    const key = `${alert.assetClass}:${alert.symbol}`;
+    const quote = quotes.get(key);
+    const price = quote?.price && quote.currency?.toUpperCase() === currency.toUpperCase() ? quote.price : null;
+    const distance = price ? alertDistance(alert.condition, Number(price), Number(alert.targetPrice)) : null;
+    const held = heldAssets.has(key);
+    return (
+      <tr key={alert.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+        <td className="px-3 py-3">
+          {held ? (
+            <Link
+              href={`/tenencias/?activo=${encodeURIComponent(`${alert.assetClass}-${alert.symbol}`)}`}
+              className="font-semibold hover:underline"
+            >
+              {alert.symbol}
+            </Link>
+          ) : (
+            <span className="font-semibold">{alert.symbol}</span>
+          )}
+          <span className="block text-xs text-neutral-500">{assetClassLabel(alert.assetClass)}</span>
+        </td>
+        <td className="px-3 py-3 tabular-nums">
+          {alert.condition === "above" ? "Mayor o igual a " : "Menor o igual a "}
+          <strong>{money(alert.targetPrice, currency)}</strong>
+        </td>
+        {showDistance && (
+          <td className="px-3 py-3 tabular-nums">
+            {market.state === "loading" ? (
+              <span className="text-xs text-neutral-500">Cargando…</span>
+            ) : !price || !distance ? (
+              <span className="text-xs text-neutral-500">Sin precio en {currency}</span>
+            ) : (
+              <div className="min-w-36">
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span>{money(price, currency)}</span>
+                  <span className={distance.reached ? "font-medium text-emerald-700 dark:text-emerald-400" : "text-neutral-500"}>
+                    {distance.reached
+                      ? "Se cumple"
+                      : `Falta ${alert.condition === "above" ? "subir" : "bajar"} ${percent(distance.percent.toFixed(2))}`}
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 rounded-full bg-neutral-100 dark:bg-neutral-800" aria-hidden>
+                  <div
+                    className={`h-1.5 rounded-full ${distance.reached ? "bg-emerald-600 dark:bg-emerald-400" : "bg-neutral-400 dark:bg-neutral-500"}`}
+                    style={{ width: `${Math.round(distance.progress * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </td>
+        )}
+        <td className="px-3 py-3">
+          {alert.active ? (
+            <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+              Activa
+            </span>
+          ) : alert.triggeredAt ? (
+            <span className="text-xs text-neutral-500">{dateTime(alert.triggeredAt)}</span>
+          ) : (
+            <span className="text-xs text-neutral-500">Pausada</span>
+          )}
+        </td>
+        <td className="whitespace-nowrap px-3 py-3 text-right">
+          <span className="inline-flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onToggle(alert)}
+              className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              {alert.active ? "Pausar" : "Reactivar"}
+            </button>
+            <button type="button" onClick={() => onRemove(alert.id)} className="text-neutral-500 hover:text-red-700 hover:underline">
+              Borrar
+            </button>
+          </span>
+        </td>
+      </tr>
+    );
+  };
+
+  const head = (showDistance: boolean, stateLabel: string) => (
+    <thead className="border-b border-neutral-200 text-left text-xs text-neutral-500 dark:border-neutral-800">
+      <tr>
+        <th className="px-3 py-2 font-medium">Activo</th>
+        <th className="px-3 py-2 font-medium">Condición</th>
+        {showDistance && <th className="px-3 py-2 font-medium">Precio actual</th>}
+        <th className="px-3 py-2 font-medium">{stateLabel}</th>
+        <th className="px-3 py-2 text-right font-medium">Acciones</th>
+      </tr>
+    </thead>
+  );
+
+  return (
+    <>
+      <section aria-labelledby="pending-alerts">
+        <h2 id="pending-alerts" className="text-sm font-semibold">
+          Activas y pausadas
+        </h2>
+        {pending.length === 0 ? (
+          <p className="mt-2 text-sm text-neutral-500">No hay alertas pendientes.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <table className="w-full text-sm">
+              {head(true, "Estado")}
+              <tbody>{pending.map((a) => row(a, true))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {triggered.length > 0 && (
+        <section aria-labelledby="triggered-alerts">
+          <h2 id="triggered-alerts" className="text-sm font-semibold">
+            Disparadas
+          </h2>
+          <p className="mt-0.5 text-xs text-neutral-500">Se pausan solas al dispararse. Reactivalas para volver a recibir el aviso.</p>
+          <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+            <table className="w-full text-sm">
+              {head(false, "Disparada el")}
+              <tbody>{triggered.map((a) => row(a, false))}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
   );
 }
