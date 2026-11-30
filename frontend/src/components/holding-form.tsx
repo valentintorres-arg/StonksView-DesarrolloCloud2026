@@ -21,6 +21,8 @@ import {
 } from "@/lib/holding-form";
 import { errorMessage, useLoad } from "@/lib/use-load";
 import { BackLink } from "@/components/back-link";
+import { MARKET_CATALOG } from "@/lib/market-search";
+import { SOURCE_CATALOG } from "@/lib/source-catalog";
 
 export function NewHoldingScreen() {
   return (
@@ -107,8 +109,14 @@ function PortfolioHoldingForm({ portfolio }: { portfolio: Portfolio }) {
               <input
                 {...props}
                 value={values.symbol}
-                onChange={(e) => set("symbol")(e.target.value)}
+                onChange={(e) => {
+                  set("symbol")(e.target.value);
+                  // Si coincide con un activo conocido, se completa la clase.
+                  const match = MARKET_CATALOG.find((a) => a.symbol === e.target.value.trim().toUpperCase());
+                  if (match) set("assetClass")(match.assetClass);
+                }}
                 onBlur={(e) => set("symbol")(e.target.value.replace(/\s/g, "").toUpperCase())}
+                list="symbol-suggestions"
                 placeholder="BTC"
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -116,6 +124,13 @@ function PortfolioHoldingForm({ portfolio }: { portfolio: Portfolio }) {
               />
             )}
           </Field>
+          <datalist id="symbol-suggestions">
+            {MARKET_CATALOG.map((a) => (
+              <option key={`${a.assetClass}:${a.symbol}`} value={a.symbol}>
+                {a.name}
+              </option>
+            ))}
+          </datalist>
           <Field id="assetClass" label="Clase de activo">
             {(props) => (
               <select {...props} value={values.assetClass} onChange={(e) => set("assetClass")(e.target.value)}>
@@ -190,8 +205,12 @@ function PortfolioHoldingForm({ portfolio }: { portfolio: Portfolio }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <SourceNameField
             value={values.sourceName}
-            onChange={set("sourceName")}
-            sources={sources}
+            onChange={(name) => {
+              set("sourceName")(name);
+              const known = findSource(SOURCE_CATALOG, name);
+              if (known && !findSource(sources, name)) set("sourceType")(known.type);
+            }}
+            sources={[...sources, ...SOURCE_CATALOG.filter((c) => !findSource(sources, c.name))]}
             error={errors.sourceName}
           />
           <Field
