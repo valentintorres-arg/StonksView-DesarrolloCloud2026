@@ -171,7 +171,7 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
       {metrics.unpricedHoldings.length > 0 && (
         <div
           role="note"
-          className="mt-4 flex gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+          className="mt-4 flex gap-3 rounded-md border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-800"
         >
           <span aria-hidden>ⓘ</span>
           <p>
@@ -251,7 +251,7 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
       {result.error && (
         <p
           role="alert"
-          className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+          className="mt-3 rounded-md border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800"
         >
           {result.error}
         </p>
