@@ -20,7 +20,8 @@ name: Deploy
 # SUPABASE_SERVICE_ROLE_KEY también va como secret de production: la Lambda de
 # portfolios la usa solo para escribir price_cache (tarea 4.4).
 # GROQ_API_KEY también va como secret de production: solo la recibe la Lambda
-# del insight (tarea 4.2).
+# del insight (tarea 4.2). GEMINI_API_KEY (opcional, secret de production)
+# hace que el insight use Gemini en lugar de Groq.
 # Observabilidad (tarea 2.4): el stack crea la alarma stonksview-api-5xx y el
 # dashboard stonksview-api; la policy necesita cloudwatch:PutMetricAlarm,
 # DeleteAlarms, DescribeAlarms, PutDashboard, GetDashboard y DeleteDashboards
@@ -126,6 +127,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ALARM_EMAIL: ${{ vars.ALARM_EMAIL }}
           VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
@@ -141,6 +143,7 @@ jobs:
           )
           [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && params+=("SupabaseServiceRoleKey=$SUPABASE_SERVICE_ROLE_KEY")
           [ -n "$GROQ_API_KEY" ] && params+=("GroqApiKey=$GROQ_API_KEY")
+          [ -n "$GEMINI_API_KEY" ] && params+=("GeminiApiKey=$GEMINI_API_KEY")
           [ -n "$ALARM_EMAIL" ] && params+=("AlarmEmail=$ALARM_EMAIL")
           # Web Push necesita el par completo: con una sola clave no firma nada.
           if [ -n "$VAPID_PUBLIC_KEY" ] && [ -n "$VAPID_PRIVATE_KEY" ]; then

@@ -31,6 +31,17 @@ Parameters:
     Description: >-
       API key de Groq (GROQ_API_KEY). SECRETA. Solo la recibe InsightsFunction. Vacía: el
       insight responde no_disponible.
+  GeminiApiKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >-
+      API key de Google Gemini (GEMINI_API_KEY). SECRETA. Si está, el insight usa Gemini en
+      lugar de Groq. Solo la recibe InsightsFunction.
+  GeminiModel:
+    Type: String
+    Default: gemini-flash-lite-latest
+    Description: Modelo de Gemini para el insight (GEMINI_MODEL).
   GroqModel:
     Type: String
     Default: llama-3.3-70b-versatile
@@ -351,6 +362,8 @@ Resources:
         Variables:
           GROQ_API_KEY: !Ref GroqApiKey
           GROQ_MODEL: !Ref GroqModel
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          GEMINI_MODEL: !Ref GeminiModel
           SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
       Events:
         GenerateInsight:
