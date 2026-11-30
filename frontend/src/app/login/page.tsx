@@ -18,6 +18,7 @@ export default function LoginPage() {
         pendingLabel="Ingresando…"
         passwordAutoComplete="current-password"
         footer={{ text: "¿No tenés cuenta?", href: "/registro", linkLabel: "Registrate" }}
+        secondaryLink={{ href: "/recuperar/", label: "¿Olvidaste tu contraseña?" }}
         onSubmit={async ({ email, password }) => {
           const { error } = await getSupabase().auth.signInWithPassword({ email, password });
           if (error) return authErrorMessage(error);
