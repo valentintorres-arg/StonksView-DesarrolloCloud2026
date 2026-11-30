@@ -47,6 +47,11 @@ function store(overrides: Partial<PortfolioStore> = {}): PortfolioStore {
     createHolding: vi.fn(async () => ({ data: holdingRow, error: null })),
     updateHolding: vi.fn(async () => ({ data: holdingRow, error: null })),
     deleteHolding: vi.fn(async () => ({ data: true, error: null })),
+    renamePortfolio: vi.fn(async (id: string, name: string) => ({
+      data: { id, name, base_currency: "USD", created_at: "2026-01-01T00:00:00Z" },
+      error: null,
+    })),
+    deletePortfolio: vi.fn(async () => ({ data: null, error: null })),
     ...overrides,
   };
 }

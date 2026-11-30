@@ -7,6 +7,8 @@ import type { PriceRow, PriceStore } from "../core/dashboard";
 import type { PriceWriter } from "../core/prices";
 import type { CsvImportStore } from "../core/csv-import";
 import type { HoldingRow, NewHolding, PortfolioRow, PortfolioStore, StoreResult } from "../core/portfolios";
+import type { DailySnapshotStore } from "../core/daily-snapshots";
+import type { HistoryCache, HistoryRow, HistoryWriter } from "../core/price-history";
 import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 
@@ -43,6 +45,22 @@ export function supabasePortfolioStore(client: SupabaseClient): PortfolioStore &
       // user_id lo completa la base con auth.uid() (default de la columna).
       const response = await client.from("portfolios").insert(input).select(PORTFOLIO_COLUMNS).single();
       return result<PortfolioRow>(response as Response<PortfolioRow>, null as never);
+    },
+
+    async renamePortfolio(id, name) {
+      // Sin fila de vuelta = no existe o RLS no deja verlo: 404 arriba.
+      const response = await client
+        .from("portfolios")
+        .update({ name })
+        .eq("id", id)
+        .select(PORTFOLIO_COLUMNS)
+        .maybeSingle();
+      return result<PortfolioRow | null>(response as Response<PortfolioRow>, null);
+    },
+
+    async deletePortfolio(id) {
+      const response = await client.rpc("delete_portfolio", { p_portfolio_id: id });
+      return response.error ? result<null>(response as Response<null>, null) : { data: null, error: null };
     },
 
     async listHoldings(portfolioId, includeClosed) {
@@ -106,6 +124,24 @@ export function supabaseSnapshotStore(client: SupabaseClient): SnapshotStore {
   };
 }
 
+// Para la Lambda de fotos diarias (tarea 5.11): el SnapshotStore más el
+// chequeo de si ya se tomó la foto automática del día.
+export function supabaseDailySnapshotStore(client: SupabaseClient): DailySnapshotStore {
+  return {
+    ...supabaseSnapshotStore(client),
+    async hasLabelSince(portfolioId, label, since) {
+      const { count, error, status } = await client
+        .from("snapshots")
+        .select("id", { count: "exact", head: true })
+        .eq("portfolio_id", portfolioId)
+        .eq("label", label)
+        .gte("created_at", since);
+      if (error) return { data: null, error: { code: error.code, message: error.message, status } };
+      return { data: (count ?? 0) > 0, error: null };
+    },
+  };
+}
+
 // transfers y sales: solo lectura acá; las escriben transfer_holding y
 // sell_holding. RLS deja ver solo las de portfolios propios.
 export function supabaseOperationsStore(client: SupabaseClient): OperationsStore {
@@ -126,6 +162,32 @@ export function supabaseOperationsStore(client: SupabaseClient): OperationsStore
         )
         .eq("portfolio_id", portfolioId);
       return result<SaleRow[]>(response as Response<SaleRow[]>, []);
+    },
+  };
+}
+
+// price_history_cache (tarea 5.12): lectura con el cliente del usuario,
+// escritura con la service_role, igual que price_cache.
+export function supabaseHistoryCache(client: SupabaseClient): HistoryCache {
+  return {
+    async get(symbol, assetClass, days) {
+      const response = await client
+        .from("price_history_cache")
+        .select("symbol, asset_class, days, points, fetched_at")
+        .eq("symbol", symbol)
+        .eq("asset_class", assetClass)
+        .eq("days", days)
+        .maybeSingle();
+      return result<HistoryRow | null>(response as Response<HistoryRow>, null);
+    },
+  };
+}
+
+export function supabaseHistoryWriter(client: SupabaseClient): HistoryWriter {
+  return {
+    async put(row) {
+      const { error } = await client.from("price_history_cache").upsert(row, { onConflict: "symbol,asset_class,days" });
+      if (error) throw new Error(`No se pudo guardar price_history_cache: ${error.message}`);
     },
   };
 }

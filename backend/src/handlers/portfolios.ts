@@ -11,13 +11,16 @@ import {
   createHolding,
   createPortfolio,
   deleteHolding,
+  deletePortfolio,
   listHoldings,
   listPortfolios,
   type PortfolioStore,
+  renamePortfolio,
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
 import { listOperations, type OperationsStore } from "../core/operations";
+import { getPriceHistory, type HistoryCache, type HistoryProvider, type HistoryWriter } from "../core/price-history";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
@@ -25,8 +28,12 @@ import {
   supabaseOperationsStore,
   supabasePortfolioStore,
   supabasePriceStore,
+  supabaseHistoryCache,
+  supabaseHistoryWriter,
   supabaseSnapshotStore,
 } from "./portfolio-store";
+import { coinGeckoHistoryProvider, yahooHistoryProvider } from "./history-providers";
+import { supabaseService } from "./supabase";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
 import { supabaseForUser } from "./supabase";
@@ -39,6 +46,8 @@ export interface Stores extends PriceRefreshDeps {
   snapshots?: SnapshotStore;
   // Historial de operaciones (tarea 5.5); opcional por lo mismo.
   operations?: OperationsStore;
+  // Historial de precio por activo (tarea 5.12).
+  history?: { cache: HistoryCache; writer: HistoryWriter | null; providers: HistoryProvider[] };
 }
 
 const NO_SNAPSHOTS: Outcome<never> = {
@@ -56,12 +65,15 @@ export type StoreFactory = (accessToken: string) => Stores;
 export const ROUTES = [
   "GET /portfolios",
   "POST /portfolios",
+  "PATCH /portfolios/{portfolioId}",
+  "DELETE /portfolios/{portfolioId}",
   "GET /portfolios/{portfolioId}/holdings",
   "POST /portfolios/{portfolioId}/holdings",
   "GET /portfolios/{portfolioId}/metrics",
   "PATCH /holdings/{holdingId}",
   "DELETE /holdings/{holdingId}",
   "GET /market",
+  "GET /market/history",
   "GET /portfolios/{portfolioId}/snapshots",
   "POST /portfolios/{portfolioId}/snapshots",
   "GET /portfolios/{portfolioId}/operations",
@@ -79,6 +91,10 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return listPortfolios(store, onError);
     case "POST /portfolios":
       return createPortfolio(body, store, onError);
+    case "PATCH /portfolios/{portfolioId}":
+      return renamePortfolio(params.portfolioId, body, store, onError);
+    case "DELETE /portfolios/{portfolioId}":
+      return deletePortfolio(params.portfolioId, store, onError);
     case "GET /portfolios/{portfolioId}/holdings":
       return listHoldings(params.portfolioId, query.includeClosed === "true", store, onError);
     case "POST /portfolios/{portfolioId}/holdings":
@@ -97,6 +113,12 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return deleteHolding(params.holdingId, store, onError);
     case "POST /portfolios/{portfolioId}/holdings/import":
       return importHoldingsCsv(params.portfolioId, body, store as CsvImportStore, onError);
+    case "GET /market/history":
+      if (!stores.history) return Promise.resolve({ status: 500, body: { error: "internal_error", message: "El historial de precios no está disponible" } });
+      return getPriceHistory(
+        { symbol: query.symbol, assetClass: query.assetClass, days: query.days },
+        { ...stores.history, onError },
+      );
     case "GET /market":
       return getMarket(
         { symbol: query.symbol, assetClass: query.assetClass, extra: query.extra },
@@ -134,6 +156,9 @@ export function createHandler(storesFor: StoreFactory): APIGatewayProxyHandlerV2
 
 // Fuera del handler: se reutilizan entre invocaciones del mismo contenedor.
 const priceDeps = defaultPriceRefreshDeps();
+const serviceClient = supabaseService();
+const historyWriter = serviceClient ? supabaseHistoryWriter(serviceClient) : null;
+const historyProviders = [coinGeckoHistoryProvider(), yahooHistoryProvider()];
 
 export const handler = withRequestLog(
   createHandler((token) => {
@@ -143,6 +168,7 @@ export const handler = withRequestLog(
       prices: supabasePriceStore(client),
       snapshots: supabaseSnapshotStore(client),
       operations: supabaseOperationsStore(client),
+      history: { cache: supabaseHistoryCache(client), writer: historyWriter, providers: historyProviders },
       ...priceDeps,
     };
   }),

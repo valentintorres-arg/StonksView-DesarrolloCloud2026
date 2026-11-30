@@ -7,11 +7,12 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api";
-import { assetClassLabel, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
+import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
 import { NetWorthChart } from "@/components/net-worth-chart";
+import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
 import { SavingsGoalSection } from "@/components/savings-goal";
 
@@ -65,7 +66,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
   if (dashboard.state === "loading") return <Status>Calculando métricas…</Status>;
   if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
 
-  const { portfolio, metrics, pricesAsOf } = dashboard.data;
+  const { portfolio, metrics, pricesAsOf, fx, alternate } = dashboard.data;
   const currency = portfolio.baseCurrency;
   if (metrics.valuedLots === 0 && metrics.unpricedHoldings.length === 0) return <EmptyPortfolio name={portfolio.name} />;
   const gain = metrics.unrealizedGain;
@@ -89,18 +90,32 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
           ·{" "}
           <Link href="/rebalanceo/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Rebalancear
+          </Link>{" "}
+          ·{" "}
+          <Link href="/portfolios/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Portfolios
           </Link>
         </p>
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <StatTile label="Patrimonio total" value={money(metrics.totalValue, currency)} detail={`${metrics.valuedLots} lotes valuados`} />
+        <StatTile
+          label="Patrimonio total"
+          value={money(metrics.totalValue, currency)}
+          detail={
+            alternate && fx
+              ? `≈ ${money(alternate.totalValue, alternate.currency)} · dólar MEP ${money(fx.rate, "ARS")} · ${metrics.valuedLots} lotes valuados`
+              : `${metrics.valuedLots} lotes valuados`
+          }
+        />
         <StatTile
           label="Ganancia no realizada"
           value={`${gainSign} ${signedMoney(gain.value, currency)}`.trim()}
           detail={`${percent(gain.percent, true)} sobre un costo de ${money(gain.costBasis, currency)}`}
         />
       </div>
+
+      <GettingStarted portfolioId={portfolio.id} hasHoldings={metrics.positions.length > 0} />
 
       <NetWorthChart portfolioId={portfolio.id} currency={currency} />
 
@@ -165,19 +180,20 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
 // Estado vacío (P2 de la spec): todavía no hay ninguna tenencia cargada.
 function EmptyPortfolio({ name }: { name: string }) {
   return (
-    <section className="mx-auto mt-8 max-w-md text-center">
+    <>
       <h1 className="text-2xl font-bold">{name}</h1>
-      <p className="mt-3 text-sm text-neutral-500">
-        Todavía no cargaste tenencias. Sumá lo que tenés en cada exchange, wallet, broker o banco y acá vas a ver tu
-        patrimonio consolidado.
-      </p>
-      <Link
-        href="/tenencias/nueva/"
-        className="mt-6 inline-block rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+      <EmptyState
+        title="Todavía no cargaste tenencias"
+        actions={[
+          { href: "/tenencias/nueva/", label: "Cargar a mano", primary: true },
+          { href: "/tenencias/importar/", label: "Importar un CSV" },
+          { href: "/mercado/", label: "Explorar el mercado" },
+        ]}
       >
-        Cargar mi primera tenencia
-      </Link>
-    </section>
+        Sumá lo que tenés en cada exchange, wallet, broker o banco y acá vas a ver tu patrimonio consolidado, su
+        evolución y alertas de concentración.
+      </EmptyState>
+    </>
   );
 }
 
@@ -338,6 +354,7 @@ function CounterpartyRiskSection({
 
 function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
   const [name, setName] = useState("Principal");
+  const [currency, setCurrency] = useState("USD");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -347,7 +364,7 @@ function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
     setPending(true);
     setError(null);
     try {
-      onCreated(await api.createPortfolio(name.trim()));
+      onCreated(await api.createPortfolio(name.trim(), currency));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -367,8 +384,24 @@ function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
           id="portfolio-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
+          className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
         />
+        <label htmlFor="portfolio-currency" className="sr-only">
+          Moneda base
+        </label>
+        <select
+          id="portfolio-currency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+          title="Moneda base"
+          className="rounded-md border border-neutral-300 bg-transparent px-2 py-2 text-sm dark:border-neutral-700"
+        >
+          {CURRENCY_OPTIONS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.value}
+            </option>
+          ))}
+        </select>
         <button
           type="submit"
           disabled={pending}

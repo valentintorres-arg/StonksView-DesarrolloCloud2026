@@ -20,6 +20,8 @@ export const ROUTES: Route[] = [
   { method: "GET", path: "/portfolios/{portfolioId}/holdings", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/holdings", handler: portfolios },
   { method: "GET", path: "/portfolios/{portfolioId}/metrics", handler: portfolios },
+  { method: "PATCH", path: "/portfolios/{portfolioId}", handler: portfolios },
+  { method: "DELETE", path: "/portfolios/{portfolioId}", handler: portfolios },
   { method: "PATCH", path: "/holdings/{holdingId}", handler: portfolios },
   { method: "DELETE", path: "/holdings/{holdingId}", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/insights", handler: insights },
@@ -35,5 +37,6 @@ export const ROUTES: Route[] = [
   { method: "GET", path: "/portfolios/{portfolioId}/snapshots", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/snapshots", handler: portfolios },
   { method: "GET", path: "/portfolios/{portfolioId}/operations", handler: portfolios },
+  { method: "GET", path: "/market/history", handler: portfolios },
   { method: "GET", path: "/market", handler: portfolios },
 ];

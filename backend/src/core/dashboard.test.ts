@@ -131,12 +131,70 @@ describe("getDashboard", () => {
 
     const outcome = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop, refresh);
 
-    expect(refresh).toHaveBeenCalledWith([{ symbol: "BTC", assetClass: "crypto" }], []);
+    // Con base USD también se refresca el dólar MEP (tarea 5.13).
+    expect(refresh).toHaveBeenCalledWith(
+      [
+        { symbol: "BTC", assetClass: "crypto" },
+        { symbol: "USDARS", assetClass: "forex" },
+      ],
+      [],
+    );
     expect(outcome.status).toBe(200);
     if (outcome.status !== 200) return;
     expect(outcome.body.metrics.unpricedHoldings).toEqual([]);
     expect(outcome.body.prices).toEqual([
       { symbol: "BTC", assetClass: "crypto", price: "60000", source: "coingecko", fetchedAt: "2026-11-26T12:00:00Z" },
     ]);
+  });
+});
+
+describe("getDashboard con dólar MEP (tarea 5.13)", () => {
+  const fxRow = (rate: string): PriceRow => ({
+    symbol: "USDARS",
+    asset_class: "forex",
+    source: "dolarapi-mep",
+    price: rate,
+    currency: "ARS",
+    fetched_at: "2026-11-23T11:00:00Z",
+  });
+  const cedear = (id: string, quantity: string): HoldingRow => ({ ...lot(id, "AAPL", quantity, "10"), asset_class: "cedear" });
+  const cedearPrice = (value: string): PriceRow => ({
+    symbol: "AAPL",
+    asset_class: "cedear",
+    source: "yahoo",
+    price: value,
+    currency: "ARS",
+    fetched_at: "2026-11-23T11:00:00Z",
+  });
+
+  it("valúa un CEDEAR en pesos dentro de un portfolio en USD y muestra el total en ARS", async () => {
+    const { portfolios, priceStore } = stores([cedear("a", "10")], [cedearPrice("15000"), fxRow("1500")]);
+    const outcome = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop);
+
+    expect(outcome.status).toBe(200);
+    if (outcome.status !== 200) return;
+    expect(outcome.body.metrics.unpricedHoldings).toEqual([]);
+    expect(outcome.body.metrics.totalValue).toBe("100"); // 10 × 15000 / 1500
+    expect(outcome.body.prices[0]).toMatchObject({ price: "10", convertedFrom: { price: "15000", currency: "ARS" } });
+    expect(outcome.body.fx).toMatchObject({ rate: "1500", source: "dolarapi-mep" });
+    expect(outcome.body.alternate).toEqual({ currency: "ARS", totalValue: "150000" });
+  });
+
+  it("sin dólar MEP el CEDEAR sigue sin precio y no hay total alternativo", async () => {
+    const { portfolios, priceStore } = stores([cedear("a", "10")], [cedearPrice("15000")]);
+    const outcome = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop);
+
+    if (outcome.status !== 200) throw new Error("esperaba 200");
+    expect(outcome.body.metrics.unpricedHoldings).toHaveLength(1);
+    expect(outcome.body.alternate).toBeNull();
+  });
+
+  it("en un portfolio en ARS convierte los precios en USD", async () => {
+    const { portfolios, priceStore } = stores([lot("a", "BTC", "1", "1")], [price("BTC", "60000", "2026-11-23T11:00:00Z"), fxRow("1500")], "ARS");
+    const outcome = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop);
+
+    if (outcome.status !== 200) throw new Error("esperaba 200");
+    expect(outcome.body.metrics.totalValue).toBe("90000000");
+    expect(outcome.body.alternate).toEqual({ currency: "USD", totalValue: "60000" });
   });
 });

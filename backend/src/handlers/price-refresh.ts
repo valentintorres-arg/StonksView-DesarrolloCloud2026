@@ -5,7 +5,7 @@
 import type { PriceRow } from "../core/dashboard";
 import { type Asset, type PriceProvider, refreshStalePrices, type PriceWriter } from "../core/prices";
 import { supabasePriceWriter } from "./portfolio-store";
-import { coinGeckoProvider, yahooProvider } from "./price-providers";
+import { coinGeckoProvider, dolarMepProvider, yahooProvider } from "./price-providers";
 import { supabaseService } from "./supabase";
 
 export interface PriceRefreshDeps {
@@ -16,7 +16,7 @@ export interface PriceRefreshDeps {
 export function defaultPriceRefreshDeps(): Required<PriceRefreshDeps> {
   const serviceClient = supabaseService();
   return {
-    priceProviders: [coinGeckoProvider(), yahooProvider()],
+    priceProviders: [coinGeckoProvider(), yahooProvider(), dolarMepProvider()],
     priceWriter: serviceClient ? supabasePriceWriter(serviceClient) : null,
   };
 }

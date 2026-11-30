@@ -460,8 +460,57 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 30/11/2026 — Gestión de portfolios (tarea 5.10, issue #91)
+- **Problema abordado:** Los portfolios no se podían renombrar ni borrar, y al crear el primero no se elegía la moneda base.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #91.
+- **Código / Arquitectura generada:** `PATCH /portfolios/{id}` (renombrar, con RLS) y `DELETE /portfolios/{id}` en la Lambda de portfolios (`template.yaml` y `server-routes.ts`). El borrado usa la función `delete_portfolio` (migración `07deleteportfolio`): `SECURITY DEFINER`, verifica que el portfolio sea de `auth.uid()`, lo bloquea y borra en una transacción operaciones, transferencias, ventas, fotos, alertas, insights, lotes y el portfolio. En el frontend, `/portfolios/` lista los portfolios para renombrarlos o borrarlos (hay que escribir el nombre para confirmar) y crea uno nuevo con moneda base; el primer portfolio también elige moneda, y hay accesos desde el dashboard y el selector.
+- **Validación y Corrección Humana:** Ninguna FK tiene cascada y `transfers`, `sales` y `ai_insights` son append-only por RLS, así que borrar desde la API con el cliente del usuario no era posible ni atómico; por eso la función de base con chequeo explícito de dueño. Se sumaron 4 tests de integración contra Postgres (borra todo lo del portfolio, no toca el de otro usuario, 404 con uno ajeno, renombrar con validación) y pasan los 272 del backend, `pnpm typecheck` y `pnpm lint`. En el navegador se renombró un portfolio y se volvió a su nombre. La migración 07 todavía no está aplicada en Supabase: hasta aplicarla, borrar responde error.
+
+---
+
+## 30/11/2026 — Fotos diarias automáticas del patrimonio (tarea 5.11, issue #92)
+- **Problema abordado:** El gráfico de evolución (#84) dependía de que el usuario guardara fotos a mano; sin fotos regulares no muestra una evolución real.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #92 siguiendo el modelo de CheckAlerts.
+- **Código / Arquitectura generada:** `core/daily-snapshots.ts` recorre todos los portfolios y, para cada uno con tenencias, guarda una foto con la etiqueta "Automática" usando el mismo `createSnapshot` del botón; si ya tiene la foto automática desde el comienzo del día en Argentina, no la repite, y si un portfolio falla sigue con los demás. `handlers/daily-snapshots.ts` corre con la service_role (no hay usuario) y `template.yaml` suma `DailySnapshotsFunction` con un `Schedule` de EventBridge `cron(55 2 * * ? *)` (23:55 de Argentina) y su log group.
+- **Validación y Corrección Humana:** Se descartó guardar fotos de portfolios vacíos (una foto en cero no aporta al gráfico) y se procesan de a uno para no pisar los refrescos de precios. Se sumaron 3 tests (fotos por portfolio con vacíos salteados, no repetir en el día con el corte en hora de Argentina y seguir ante una falla) y pasan los 275 del backend. No se ejecutó la Lambda contra Supabase en local porque escribiría fotos de todos los portfolios reales; queda verificarla en el primer deploy (la policy de deploy ya permite reglas de EventBridge, a confirmar con Fermín).
+
+---
+
+## 30/11/2026 — Gráfico de precio histórico por activo (tarea 5.12, issue #93)
+- **Problema abordado:** No había forma de ver cómo se movió el precio de un activo: Mercado y Tenencias solo mostraban el precio actual y la variación de 24 h.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #93 con la tabla `price_history_cache` y los proveedores existentes.
+- **Código / Arquitectura generada:** `core/price-history.ts` y `GET /market/history?symbol&assetClass&days` (7, 30 o 365) en la Lambda de portfolios: lee `price_history_cache`, que vence a la hora (7 d), 6 h (30 d) o 24 h (1 año); si venció pide el historial y lo guarda con la service_role; si el proveedor falla devuelve lo cacheado marcado como desactualizado. `handlers/history-providers.ts` usa CoinGecko (`/search` para resolver el id y `/market_chart`) y Yahoo (`/chart` con `period1`/`period2`, velas por hora o por día), y reduce a 200 puntos. En el frontend, `/activo/` muestra el gráfico con selector de período, variación, mínimo y máximo, y el precio de cada punto al pasar el mouse; se llega desde Mercado (el símbolo), Tenencias (al abrir una posición) y el bloque de lo que más se movió del dashboard.
+- **Validación y Corrección Humana:** El cache compartido evita pegarle a CoinGecko por cada usuario (su API pública limita pedidos). Se sumaron 6 tests (cache vigente, refresco y guardado, cache vencido si el proveedor falla, serie vacía, validación y reducción de puntos) y pasan los 281 del backend, `pnpm typecheck` y `pnpm lint`. En el navegador se vio BTC a 30 días (CoinGecko) y AAPL a 1 año (Yahoo) con datos reales y el precio al pasar el mouse.
+
+---
+
+## 30/11/2026 — Recuperar contraseña (tarea 5.37, issue #118)
+- **Problema abordado:** Quien olvidaba la contraseña no tenía forma de volver a entrar.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #118 con Supabase Auth.
+- **Código / Arquitectura generada:** `components/password-recovery.tsx` con dos pasos: `/recuperar/` pide el email y llama a `resetPasswordForEmail` con `redirectTo` a `/restablecer/`; el link del email abre la app con una sesión de recuperación (supabase-js la toma de la URL) y `/restablecer/` pide la contraseña nueva dos veces y la guarda con `updateUser`. Si el link venció, ofrece pedir otro. El login suma "¿Olvidaste tu contraseña?".
+- **Validación y Corrección Humana:** Por seguridad, `/recuperar/` muestra el mismo mensaje exista o no la cuenta (no permite averiguar qué emails están registrados); solo avisa si Supabase limita los intentos. Se verificaron `pnpm typecheck`, `pnpm lint` y que `/restablecer/` muestre el formulario con una sesión activa. Falta agregar `/restablecer/` a las Redirect URLs de Supabase Auth (local y CloudFront) y probar el email real.
+
+---
+
+## 30/11/2026 — Patrimonio en pesos y en dólares (tarea 5.13, issue #94)
+- **Problema abordado:** Los CEDEAR cotizan en pesos, así que en un portfolio en USD quedaban "sin precio" y no entraban en el total; tampoco se veía el patrimonio en la otra moneda.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #94 con una API pública de tipo de cambio.
+- **Código / Arquitectura generada:** `dolarMepProvider` trae el dólar MEP (bolsa) de dolarapi.com y lo guarda en `price_cache` como el activo `USDARS` (forex, en ARS), así lo refresca y cachea el mismo mecanismo que los precios. `core/fx.ts` convierte montos ARS⇄USD con aritmética decimal exacta. El dashboard, con base ARS o USD, pide el dólar MEP, convierte los precios de la otra moneda (marcando el precio original en `convertedFrom`), y devuelve `fx` y `alternate` con el total en la otra moneda, que la tarjeta de patrimonio muestra debajo.
+- **Validación y Corrección Humana:** Se eligió el MEP porque es el tipo de cambio que corresponde a CEDEAR y acciones. Ante dos precios de la misma fecha gana el que ya está en la moneda base, sin convertir. Un portfolio vacío no pide el tipo de cambio (lo marcó un test existente). Se sumaron 3 tests (CEDEAR en un portfolio en USD con el total en ARS, sin tipo de cambio sigue sin precio, y un portfolio en ARS con precios en USD) y pasan los 284 del backend, `pnpm typecheck` y `pnpm lint`. En el navegador el dashboard mostró el total en pesos con el dólar MEP real.
+
+---
+
+## 30/11/2026 — Onboarding y estados vacíos (tarea 5.31, issue #112)
+- **Problema abordado:** Un usuario nuevo no sabía por dónde empezar, y varias pantallas vacías mostraban solo una línea de texto sin una acción para seguir.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #112.
+- **Código / Arquitectura generada:** `components/onboarding.tsx` con `EmptyState` (título, explicación y acciones) y `GettingStarted`, una lista de primeros pasos en el dashboard: cargar una tenencia, crear una alerta, generar un insight y guardar una foto. Cada paso es un link, se tilda solo cuando ya está hecho (con las rutas existentes) y la lista se puede ocultar por portfolio (localStorage); desaparece cuando todo está hecho. El portfolio vacío ofrece cargar a mano, importar CSV o explorar el mercado; el historial y las alertas vacías explican qué van a mostrar.
+- **Validación y Corrección Humana:** Si alguna consulta del progreso falla cuenta como "no hecho", así la lista nunca rompe el dashboard. El estado de ocultado se lee con `useSyncExternalStore` para no chocar con el render estático. Se verificaron `pnpm typecheck`, `pnpm lint` y la lista en el navegador con datos reales (3 de 4 hechos).
+
+---
+
 ## 30/11/2026 — Metas de ahorro y proyección con snapshots en el dashboard (tarea 5.25, issue #106)
 - **Problema abordado:** Permitir definir una meta de patrimonio con fecha objetivo y visualizar en el dashboard el avance, el ritmo de ahorro y la proyección estimada según las fotos guardadas (`snapshots`), sin modificar la base de datos ni tocar AWS.
 - **Prompt / Herramienta utilizada:** Gemini, analizando `frontend/src/lib/api.ts`, `frontend/src/lib/format.ts`, `frontend/src/components/dashboard.tsx` y `frontend/src/lib/rebalance.ts`.
 - **Código / Arquitectura generada:** Se creó `frontend/src/lib/savings-goal.ts` con aritmética decimal exacta sobre `BigInt`, persistencia de la meta por portfolio en `localStorage` y `computeGoalProgress` (calcula porcentaje de avance, faltante, ritmo mensual/diario entre fotos guardadas, proyección al día objetivo y fecha estimada de cumplimiento). En el frontend se agregó `SavingsGoalSection` (`frontend/src/components/savings-goal.tsx`) con formulario para crear, editar o quitar la meta y tarjetas de avance, ritmo y proyección, integrado en `components/dashboard.tsx`.
 - **Validación y Corrección Humana:** Se eligió persistir la meta por portfolio en `localStorage` y calcular la proyección en el cliente sobre `api.listSnapshots` para cumplir la issue sin migraciones en Supabase ni cambios en Lambdas, manteniendo todos los cálculos decimales con `BigInt` en vez de punto flotante. Se contemplaron los casos borde de menos de dos snapshots, ritmo negativo, meta ya alcanzada y fecha vencida para mostrar estados claros sin romper el dashboard. Se verificaron `pnpm lint`, `pnpm build` y la visualización en navegador.
+

@@ -249,6 +249,18 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/holdings
             Method: POST
+        RenamePortfolio:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}
+            Method: PATCH
+        DeletePortfolio:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}
+            Method: DELETE
         PortfolioMetrics:
           Type: HttpApi
           Properties:
@@ -296,6 +308,12 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
             Path: /market
+            Method: GET
+        MarketHistory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /market/history
             Method: GET
     Metadata:
       BuildMethod: esbuild
@@ -462,6 +480,41 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub /aws/lambda/${CheckAlertsFunction}
+      RetentionInDays: 14
+
+  # Foto diaria automática de cada portfolio (tarea 5.11, issue #92). Corre a
+  # las 23:55 de Argentina (02:55 UTC) para guardar el cierre del día.
+  DailySnapshotsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: daily-snapshots.handler
+      Timeout: 120
+      Environment:
+        Variables:
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+      Events:
+        DailySnapshotsSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: cron(55 2 * * ? *)
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/handlers/daily-snapshots.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        UseNpmCi: true
+
+  DailySnapshotsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${DailySnapshotsFunction}
       RetentionInDays: 14
 
   # ---------- Observabilidad (tarea 2.4) ----------

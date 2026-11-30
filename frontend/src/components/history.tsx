@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ErrorBox, Status } from "@/components/feedback";
 import { positionKey } from "@/components/holdings";
+import { EmptyState } from "@/components/onboarding";
 import { PortfolioGate } from "@/components/portfolio-gate";
 import { api, type Operation, type Portfolio } from "@/lib/api";
 import { assetClassLabel, day, money, quantity, signedMoney, sourceTypeLabel } from "@/lib/format";
@@ -46,7 +47,19 @@ function PortfolioHistory({ portfolio }: { portfolio: Portfolio }) {
 
   if (operations.state === "loading") return <Status>Cargando historial…</Status>;
   if (operations.state === "error") return <ErrorBox message={operations.message} onRetry={reload} />;
-  if (operations.data.length === 0) return <p className="mt-8 text-sm text-neutral-500">Todavía no hay operaciones.</p>;
+  if (operations.data.length === 0) {
+    return (
+      <EmptyState
+        title="Todavía no hay operaciones"
+        actions={[
+          { href: "/tenencias/nueva/", label: "Cargar una tenencia", primary: true },
+          { href: "/tenencias/", label: "Ir a tenencias" },
+        ]}
+      >
+        Acá vas a ver tus compras, las transferencias entre sedes y las ventas con su ganancia realizada.
+      </EmptyState>
+    );
+  }
 
   const assets = [...new Map(operations.data.map((op) => [assetOf(op), op])).values()].sort((a, b) =>
     a.symbol.localeCompare(b.symbol),

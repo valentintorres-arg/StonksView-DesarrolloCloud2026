@@ -46,6 +46,9 @@ export function PortfolioGate({ children }: { children: (portfolio: Portfolio) =
               </option>
             ))}
           </select>
+          <Link href="/portfolios/" className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Administrar
+          </Link>
         </label>
       )}
       {children(portfolio)}

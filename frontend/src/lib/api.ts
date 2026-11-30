@@ -138,6 +138,10 @@ export interface Dashboard {
   };
   prices: Array<{ symbol: string; assetClass: string; price: string; source: string; fetchedAt: string }>;
   pricesAsOf: string | null;
+  // Dólar MEP con el que se pasan precios entre ARS y USD (tarea 5.13).
+  fx: { rate: string; source: string; fetchedAt: string } | null;
+  // Patrimonio total en la otra moneda del par ARS/USD.
+  alternate: { currency: string; totalValue: string } | null;
 }
 
 // Transferencia interna entre sedes propias (POST /transfers, tarea 1.8).
@@ -310,6 +314,17 @@ export interface MarketQuote {
   stale: boolean;
 }
 
+// Historial de precio de un activo (tarea 5.12).
+export interface PriceHistory {
+  symbol: string;
+  assetClass: string;
+  days: 7 | 30 | 365;
+  currency: string | null;
+  points: Array<{ t: string; price: string }>;
+  fetchedAt: string | null;
+  stale: boolean;
+}
+
 export interface MarketResponse {
   items: MarketQuote[];
   updatedAt: string;
@@ -357,6 +372,10 @@ export const api = {
   listPortfolios: () => request<Portfolio[]>("/portfolios"),
   createPortfolio: (name: string, baseCurrency = "USD") =>
     request<Portfolio>("/portfolios", { method: "POST", body: JSON.stringify({ name, baseCurrency }) }),
+  renamePortfolio: (portfolioId: string, name: string) =>
+    request<Portfolio>(`/portfolios/${encodeURIComponent(portfolioId)}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deletePortfolio: (portfolioId: string) =>
+    request<void>(`/portfolios/${encodeURIComponent(portfolioId)}`, { method: "DELETE" }),
   listHoldings: (portfolioId: string) => request<Holding[]>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`),
   createHolding: (portfolioId: string, holding: NewHolding) =>
     request<Holding>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, {
@@ -414,6 +433,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ csv }),
     }),
+  priceHistory: (symbol: string, assetClass: string, days: number) =>
+    request<PriceHistory>(
+      `/market/history?${new URLSearchParams({ symbol, assetClass, days: String(days) }).toString()}`,
+    ),
   market: (query?: {
     symbol?: string;
     assetClass?: string;

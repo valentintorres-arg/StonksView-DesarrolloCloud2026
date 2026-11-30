@@ -104,6 +104,27 @@ async function yahooQuote(asset: Asset, fetchImpl: Fetch): Promise<PriceQuote | 
   };
 }
 
+// Dólar MEP (bolsa) de dolarapi.com, público y sin clave (tarea 5.13). Se
+// cotiza como el activo USDARS (forex) en pesos: se usa el precio de venta.
+const DOLAR_MEP_URL = "https://dolarapi.com/v1/dolares/bolsa";
+
+export function dolarMepProvider(fetchImpl: Fetch = fetch): PriceProvider {
+  return {
+    source: "dolarapi-mep",
+    supports: (assetClass) => assetClass === "forex",
+    async fetch(assets) {
+      const wanted = assets.find((a) => a.symbol.toUpperCase() === "USDARS");
+      if (!wanted) return [];
+      const response = await fetchImpl(DOLAR_MEP_URL, { signal: AbortSignal.timeout(PRICE_TIMEOUT_MS) });
+      if (!response.ok) throw new Error(`dolarapi respondió ${response.status}`);
+      const body = (await response.json()) as { venta?: unknown };
+      const price = finitePositive(body.venta);
+      if (price === null) return [];
+      return [{ symbol: wanted.symbol, assetClass: wanted.assetClass, price: String(price), currency: "ARS", changePercent24h: null }];
+    },
+  };
+}
+
 function finitePositive(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
