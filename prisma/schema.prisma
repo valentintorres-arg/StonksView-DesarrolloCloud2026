@@ -44,6 +44,7 @@ model Portfolio {
   sales        Sale[]
   snapshots    Snapshot[]
   priceAlerts  PriceAlert[]
+  income       Income[]
   aiInsights   AiInsight[]
 
   @@index([userId])
@@ -233,4 +234,23 @@ model AiInsight {
 
   @@index([portfolioId])
   @@map("ai_insights")
+}
+
+model Income {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid // references auth.users(id), default auth.uid()
+  portfolioId String   @map("portfolio_id") @db.Uuid
+  symbol      String
+  assetClass  String   @map("asset_class") // check: in ('crypto','stock','etf','forex','other','cedear')
+  kind        String // check: in ('dividend','staking','interest')
+  amount      Decimal  @db.Decimal // check: amount > 0
+  receivedAt  DateTime @map("received_at") @db.Date
+  notes       String? // check: char_length(notes) <= 200
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  portfolio Portfolio @relation(fields: [portfolioId], references: [id])
+
+  @@index([portfolioId, receivedAt(sort: Desc)])
+  @@index([userId])
+  @@map("income")
 }

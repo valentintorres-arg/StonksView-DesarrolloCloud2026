@@ -24,6 +24,7 @@ import { getNews, type NewsItem } from "../core/news";
 import { listOperations, type OperationsStore } from "../core/operations";
 import { getPriceHistory, type HistoryCache, type HistoryProvider, type HistoryWriter } from "../core/price-history";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
+import { createIncome, deleteIncome, listIncome, type IncomeStore } from "../core/income";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import {
@@ -33,6 +34,7 @@ import {
   supabaseHistoryCache,
   supabaseHistoryWriter,
   supabaseSnapshotStore,
+  supabaseIncomeStore,
 } from "./portfolio-store";
 import { coinGeckoHistoryProvider, yahooHistoryProvider } from "./history-providers";
 import { yahooNewsProvider } from "./news-provider";
@@ -49,6 +51,8 @@ export interface Stores extends PriceRefreshDeps {
   snapshots?: SnapshotStore;
   // Historial de operaciones (tarea 5.5); opcional por lo mismo.
   operations?: OperationsStore;
+  // Dividendos y cobros (tarea 5.14).
+  income?: IncomeStore;
   // Historial de precio por activo (tarea 5.12).
   history?: { cache: HistoryCache; writer: HistoryWriter | null; providers: HistoryProvider[] };
   // Borrar la cuenta (issue #117).
@@ -58,6 +62,11 @@ export interface Stores extends PriceRefreshDeps {
 const NO_SNAPSHOTS: Outcome<never> = {
   status: 500,
   body: { error: "internal_error", message: "Las fotos del patrimonio no están disponibles" },
+};
+
+const NO_INCOME: Outcome<never> = {
+  status: 500,
+  body: { error: "internal_error", message: "Los cobros no están disponibles" },
 };
 
 const NO_OPERATIONS: Outcome<never> = {
@@ -84,6 +93,9 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/snapshots",
   "POST /portfolios/{portfolioId}/snapshots",
   "GET /portfolios/{portfolioId}/operations",
+  "GET /portfolios/{portfolioId}/income",
+  "POST /portfolios/{portfolioId}/income",
+  "DELETE /income/{incomeId}",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -113,6 +125,7 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
         stores.prices,
         onError,
         refresh,
+        stores.income,
       );
     case "PATCH /holdings/{holdingId}":
       return updateHolding(params.holdingId, body, store, onError);
@@ -148,6 +161,15 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
     case "GET /portfolios/{portfolioId}/operations":
       if (!stores.operations) return Promise.resolve(NO_OPERATIONS);
       return listOperations(params.portfolioId, store, stores.operations, onError);
+    case "GET /portfolios/{portfolioId}/income":
+      if (!stores.income) return Promise.resolve(NO_INCOME);
+      return listIncome(params.portfolioId, store, stores.income, onError);
+    case "POST /portfolios/{portfolioId}/income":
+      if (!stores.income) return Promise.resolve(NO_INCOME);
+      return createIncome(params.portfolioId, body, store, stores.income, onError);
+    case "DELETE /income/{incomeId}":
+      if (!stores.income) return Promise.resolve(NO_INCOME);
+      return deleteIncome(params.incomeId, stores.income, onError);
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
@@ -183,6 +205,7 @@ export const handler = withRequestLog(
       prices: supabasePriceStore(client),
       snapshots: supabaseSnapshotStore(client),
       operations: supabaseOperationsStore(client),
+      income: supabaseIncomeStore(client),
       history: { cache: supabaseHistoryCache(client), writer: historyWriter, providers: historyProviders },
       account: {
         async currentUserId() {

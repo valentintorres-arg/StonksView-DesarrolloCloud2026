@@ -11,6 +11,7 @@ import type { DailySnapshotStore } from "../core/daily-snapshots";
 import type { HistoryCache, HistoryRow, HistoryWriter } from "../core/price-history";
 import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
+import type { IncomeRow, IncomeStore } from "../core/income";
 
 
 const PORTFOLIO_COLUMNS = "id, name, base_currency, created_at";
@@ -211,6 +212,34 @@ export function supabasePriceWriter(client: SupabaseClient): PriceWriter {
     async upsert(rows) {
       const { error } = await client.from("price_cache").upsert(rows, { onConflict: "symbol,asset_class,source" });
       if (error) throw new Error(`No se pudo guardar price_cache: ${error.message}`);
+    },
+  };
+}
+
+// Cobros: dividendos, staking e intereses (tarea 5.14).
+const INCOME_COLUMNS = "id, portfolio_id, symbol, asset_class, kind, amount::text, received_at, notes, created_at";
+
+export function supabaseIncomeStore(client: SupabaseClient): IncomeStore {
+  return {
+    async listIncome(portfolioId) {
+      const response = await client
+        .from("income")
+        .select(INCOME_COLUMNS)
+        .eq("portfolio_id", portfolioId)
+        .order("received_at", { ascending: false })
+        .order("created_at", { ascending: false });
+      return result<IncomeRow[]>(response as unknown as Response<IncomeRow[]>, []);
+    },
+
+    async createIncome(input) {
+      const response = await client.from("income").insert(input).select(INCOME_COLUMNS).single();
+      return result<IncomeRow>(response as unknown as Response<IncomeRow>, null as never);
+    },
+
+    async deleteIncome(id) {
+      const response = await client.from("income").delete().eq("id", id).select("id");
+      if (response.error) return result<boolean>(response as unknown as Response<boolean>, false);
+      return { data: (response.data?.length ?? 0) > 0, error: null };
     },
   };
 }

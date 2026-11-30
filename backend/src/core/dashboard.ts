@@ -13,6 +13,7 @@
 import { z } from "zod";
 import { convert, FX_ASSET, isFxRow, latestFx, otherCurrency, type FxRate } from "./fx";
 import type { Asset } from "./prices";
+import { summarizeIncome, totalReturn, type IncomeStore, type IncomeSummary, type TotalReturn } from "./income";
 import { computePortfolioMetrics, type HoldingLot, type PortfolioMetrics } from "./metrics";
 import type { PortfolioStore, StoreResult } from "./portfolios";
 import { internalError, invalidRequest, mapRpcError, type Outcome } from "./rpc";
@@ -50,6 +51,10 @@ export interface DashboardResult {
   fx: FxRate | null;
   // El patrimonio total en la otra moneda del par ARS/USD, si hay cambio.
   alternate: { currency: string; totalValue: string } | null;
+  // Dividendos, staking e intereses cobrados (tarea 5.14); null si no se pidieron.
+  income: IncomeSummary | null;
+  // Ganancia no realizada + cobros, sobre el mismo costo base.
+  totalReturn: TotalReturn | null;
 }
 
 const querySchema = z.object({
@@ -70,6 +75,8 @@ export async function getDashboard(
   onError: (error: unknown) => void,
   // Trae de las APIs los precios vencidos; sin él se usa solo el cache.
   refresh?: (assets: Asset[], cached: PriceRow[]) => Promise<PriceRow[]>,
+  // Cobros del portfolio (tarea 5.14); sin él el rendimiento no los incluye.
+  incomeStore?: IncomeStore,
 ): Promise<Outcome<DashboardResult>> {
   const parsed = querySchema.safeParse(input);
   if (!parsed.success) return invalidRequest("El pedido de métricas no es válido", parsed.error);
@@ -119,6 +126,15 @@ export async function getDashboard(
       .filter((p) => lots.some((lot) => priceKey(lot.symbol, lot.assetClass) === priceKey(p.symbol, p.asset_class)))
       .sort((a, b) => a.symbol.localeCompare(b.symbol) || a.asset_class.localeCompare(b.asset_class));
 
+    let income: IncomeSummary | null = null;
+    if (incomeStore) {
+      // Si fallan los cobros se muestra igual el dashboard, sin rendimiento total.
+      const rows = await incomeStore.listIncome(portfolioId);
+      if (rows.error) onError(rows.error);
+      else income = summarizeIncome(rows.data);
+    }
+    const gain = metrics.unrealizedGain;
+
     return {
       status: 200,
       body: {
@@ -138,6 +154,8 @@ export async function getDashboard(
         ),
         fx,
         alternate: alternateTotal(metrics.totalValue, currency, fx),
+        income,
+        totalReturn: income ? totalReturn(gain.value, gain.costBasis, income.total) : null,
       },
     };
   } catch (error) {

@@ -13,7 +13,7 @@ let p1: string;
 let other: string;
 const noop = () => undefined;
 
-const TABLES = ["holdings", "transactions", "transfers", "sales", "snapshots", "price_alerts", "ai_insights"] as const;
+const TABLES = ["holdings", "transactions", "transfers", "sales", "snapshots", "price_alerts", "ai_insights", "income"] as const;
 
 async function counts(portfolioId: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -44,6 +44,10 @@ async function fill(portfolioId: string, userId: string) {
     [userId, portfolioId],
   );
   await t.db.query("insert into public.ai_insights (portfolio_id, contexto_enviado) values ($1, '{}')", [portfolioId]);
+  await t.db.query(
+    "insert into public.income (user_id, portfolio_id, symbol, asset_class, kind, amount, received_at) values ($1, $2, 'BTC', 'crypto', 'staking', 10, current_date)",
+    [userId, portfolioId],
+  );
 }
 
 beforeAll(async () => {
