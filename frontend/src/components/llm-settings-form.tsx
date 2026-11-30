@@ -46,7 +46,8 @@ export function LlmSettingsForm() {
         <InlineLoading label="Cargando tu configuración de IA…" lines={3} className="mt-4" />
       ) : settings.state === "error" ? (
         <p role="alert" className="mt-4 text-sm text-neutral-500">
-          No se pudo cargar tu configuración de IA.{" "}
+          No se pudo cargar tu configuración de IA. Si el problema sigue, avisale al equipo: puede faltar configurar
+          el servidor.{" "}
           <button type="button" onClick={reload} className="font-semibold underline">
             Reintentar
           </button>
