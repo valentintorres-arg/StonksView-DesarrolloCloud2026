@@ -30,6 +30,65 @@ UTN Facultad Regional La Plata
 
 Los Planes B (Vercel para frontend y backend, GitHub Actions schedule o Vercel Cron para las alertas) y el detalle de cada decisión están en `StonksView_Arquitectura.md` y en `plan a seguir.md`.
 
+## Arquitectura
+
+```mermaid
+flowchart LR
+  U["Usuario<br/>navegador o PWA"]
+
+  subgraph AWS["AWS (us-east-2)"]
+    CF["CloudFront"]
+    S3["S3<br/>frontend estático (Next.js)"]
+    APIGW["API Gateway<br/>HTTP API"]
+    L1["Lambda portfolios<br/>tenencias, métricas, mercado"]
+    L2["Lambda insights<br/>insight y chat con IA"]
+    L3["Lambda alertas<br/>CRUD y suscripciones"]
+    L4["Lambda check-alerts<br/>chequeo y Web Push"]
+    EB["EventBridge Scheduler"]
+    CW["CloudWatch<br/>logs, alarmas, dashboard"]
+  end
+
+  subgraph SB["Supabase"]
+    AUTH["Auth<br/>JWT"]
+    PG[("Postgres + RLS<br/>funciones transfer/sell")]
+  end
+
+  subgraph EXT["Servicios externos"]
+    GEM["Google Gemini"]
+    GROQ["Groq"]
+    CG["CoinGecko<br/>cripto"]
+    YF["Yahoo Finance<br/>acciones, ETF, CEDEAR"]
+  end
+
+  U -->|HTTPS| CF --> S3
+  U -->|login| AUTH
+  U -->|API + JWT| APIGW
+  APIGW --> L1 & L2 & L3
+  EB -->|cada 15 min| L4
+  L1 & L2 & L3 -->|JWT del usuario: RLS| PG
+  L4 -->|service role| PG
+  L1 -->|precios con cache 5 min| CG & YF
+  L2 -->|clave cifrada de cada usuario| GEM
+  L2 -.->|alternativa| GROQ
+  L1 & L2 & L3 & L4 -.-> CW
+
+  classDef aws fill:#1f6346,stroke:#174d37,color:#ffffff
+  classDef data fill:#16181d,stroke:#5aa883,color:#e6e7ea
+  classDef ext fill:#f7f7f5,stroke:#2a7553,color:#16181d
+  classDef user fill:#d5eadf,stroke:#2a7553,color:#16181d
+  class CF,S3,APIGW,L1,L2,L3,L4,EB,CW aws
+  class AUTH,PG data
+  class GEM,GROQ,CG,YF ext
+  class U user
+```
+
+- **Frontend:** export estático de Next.js en S3, servido por CloudFront. Instalable como PWA.
+- **Backend:** Lambdas detrás de API Gateway, desplegadas con SAM. Cada pedido lleva el JWT del usuario y la base aplica RLS.
+- **Datos y auth:** Supabase (Postgres con RLS y funciones atómicas para transferencias y ventas).
+- **IA:** Gemini o Groq, con la API key de cada usuario guardada cifrada (AES-256-GCM). La IA solo redacta sobre métricas ya calculadas.
+- **Precios:** CoinGecko y Yahoo Finance, cacheados 5 minutos en `price_cache`.
+- **Alertas:** EventBridge Scheduler dispara el chequeo cada 15 minutos y se notifica con Web Push.
+
 ## Desarrollo local
 
 En local, la app se conecta al **proyecto de Supabase del equipo** (la misma base que usa el deploy). No hace falta pedirle a nadie la URL ni la clave: están guardadas como **variables del repo en GitHub**, y un script las baja y arma los archivos de entorno.
