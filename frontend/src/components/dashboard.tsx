@@ -90,22 +90,6 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         </p>
       </div>
 
-      {/* Accesos rápidos en pastillas. En el celular se desplazan de costado. */}
-      <nav aria-label="Accesos rápidos" className="-mx-4 mt-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
-          {QUICK_LINKS.map((l) => (
-            <li key={l.href}>
-              <Link
-                href={l.href}
-                className="inline-flex items-center rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-200 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
-              >
-                {l.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
       <div className={`mt-6 grid gap-4 ${totalReturn ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <StatTile
           label="Patrimonio total"
@@ -229,15 +213,6 @@ function Welcome() {
   const name = displayName(auth.session.user);
   return <p className="mb-1 text-base font-medium text-neutral-500">{name ? `¡Bienvenido, ${name}!` : "¡Bienvenido!"}</p>;
 }
-
-// Solo lo que no está en la barra de navegación (Tenencias y Rebalanceo ya
-// están arriba).
-const QUICK_LINKS = [
-  { href: "/simulacion/", label: "Simular" },
-  { href: "/cobros/", label: "Cobros" },
-  { href: "/portfolios/", label: "Portfolios" },
-  { href: "/cuenta/", label: "Mi cuenta" },
-];
 
 function StatTile({ label, value, detail, href }: { label: string; value: string; detail: string; href?: string }) {
   const body = (

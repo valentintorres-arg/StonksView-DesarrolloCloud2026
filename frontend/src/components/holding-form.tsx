@@ -20,13 +20,12 @@ import {
   type KnownSource,
 } from "@/lib/holding-form";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 export function NewHoldingScreen() {
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a tenencias
-      </Link>
+      <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Nueva tenencia</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Cargá una compra concreta: qué activo, cuánto, a qué precio y en qué sede está.

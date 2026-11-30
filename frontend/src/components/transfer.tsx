@@ -21,14 +21,13 @@ import {
   type TransferFormValues,
 } from "@/lib/transfer-form";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 export function TransferScreen() {
   const preselected = useSearchParams().get("id");
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a tenencias
-      </Link>
+      <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Transferir entre sedes</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Mové un activo a otra sede tuya. No cuenta como venta: el costo base y la fecha de compra no cambian.

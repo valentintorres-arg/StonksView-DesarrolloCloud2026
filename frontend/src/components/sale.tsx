@@ -26,14 +26,13 @@ import {
   type SaleFormValues,
 } from "@/lib/sale-form";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 export function SaleScreen() {
   const preselected = useSearchParams().get("id");
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a tenencias
-      </Link>
+      <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Vender</h1>
       <p className="mt-1 text-sm text-neutral-500">
         Registrá una venta. Los lotes se consumen en orden FIFO o LIFO y se calcula la ganancia realizada.
