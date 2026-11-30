@@ -100,13 +100,13 @@ export function createHandler(
         break;
       // Chat con IA sobre el portfolio (tarea 5.18).
       case "POST /portfolios/{portfolioId}/chat": {
-        if (!stores.operations) {
-          outcome = { status: 500, body: { error: "internal_error", message: "El chat no está disponible" } };
-          break;
-        }
         const resolved = await resolveLlm(stores, onError);
         if (!resolved.ok) {
           outcome = resolved.outcome;
+          break;
+        }
+        if (!stores.operations) {
+          outcome = { status: 500, body: { error: "internal_error", message: "El chat no está disponible" } };
           break;
         }
         outcome = await askPortfolio(portfolioId, body, {
