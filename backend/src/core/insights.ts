@@ -21,6 +21,7 @@ import type { PortfolioMetrics } from "./metrics";
 import type { PortfolioStore, StoreResult } from "./portfolios";
 import type { Asset } from "./prices";
 import { internalError, invalidRequest, mapRpcError, type Outcome } from "./rpc";
+import { informalWords, withFormalTone } from "./tone";
 
 export const DAILY_INSIGHT_LIMIT = 5;
 const MAX_SYMBOLS_IN_CONTEXT = 10;
@@ -54,7 +55,7 @@ export interface InsightStore {
 }
 
 export interface ChatMessage {
-  role: "system" | "user";
+  role: "system" | "user" | "assistant";
   content: string;
 }
 
@@ -114,9 +115,12 @@ export async function generateInsight(portfolioId: unknown, deps: InsightDeps): 
     let state: InsightState = "no_disponible";
     if (deps.llm) {
       try {
-        text = (await deps.llm(buildPrompt(context))).trim();
+        // Tono formal: si sale con voseo o tuteo, se pide una reescritura.
+        const reply = await withFormalTone(deps.llm, buildPrompt(context));
+        text = reply.text;
         const unknown = numbersNotInContext(text, context);
-        if (text && unknown.length === 0) state = "ok";
+        if (!reply.formal) deps.onError(new Error(`Insight descartado: tono informal (${informalWords(text).join(", ")})`));
+        else if (text && unknown.length === 0) state = "ok";
         else deps.onError(new Error(`Insight descartado: números fuera del contexto (${unknown.join(", ")})`));
       } catch (error) {
         deps.onError(error);
@@ -271,14 +275,14 @@ export function buildInsightContext(metrics: PortfolioMetrics, currency: string)
   };
 }
 
-const SYSTEM_PROMPT = `Sos un asistente que interpreta métricas ya calculadas de un portfolio de inversiones.
+const SYSTEM_PROMPT = `Usted es un asistente profesional que interpreta métricas ya calculadas de un portfolio de inversiones.
 Reglas:
-1. Escribí en español neutro y en tono formal: tratá al usuario de "usted" ("su patrimonio", "usted tiene"), sin voseo, tuteo, coloquialismos ni emojis. De 2 a 4 oraciones y como máximo 90 palabras.
-2. Usá solo números que aparezcan en el JSON, tal cual o redondeados. No calcules números nuevos: nada de sumas, restas, diferencias, promedios ni proyecciones.
-3. Citá el dato de origen de lo que decís (por ejemplo: "el 62 % de su patrimonio está en Binance").
-4. Enfocate en la concentración por sede y por activo, y en las posiciones que más pesan.
-5. No des consejos de compra o venta ni recomendaciones de inversión.
-6. Respondé solo con el texto, sin títulos, listas ni formato.`;
+1. Registro formal obligatorio: escriba en español neutro y diríjase al usuario de "usted" ("su patrimonio", "usted tiene", "le conviene revisar"). Está prohibido el voseo y el tuteo ("vos", "tenés", "tu", "te"), las muletillas ("che", "mirá", "ojo") y los emojis. De 2 a 4 oraciones y como máximo 90 palabras.
+2. Use solo números que aparezcan en el JSON, tal cual o redondeados. No calcule números nuevos: nada de sumas, restas, diferencias, promedios ni proyecciones.
+3. Cite el dato de origen de lo que afirma (por ejemplo: "el 62 % de su patrimonio está en Binance").
+4. Concéntrese en la concentración por sede y por activo, y en las posiciones que más pesan.
+5. No dé consejos de compra o venta ni recomendaciones de inversión.
+6. Responda solo con el texto, sin títulos, listas ni formato.`;
 
 export function buildPrompt(context: InsightContext): ChatMessage[] {
   return [

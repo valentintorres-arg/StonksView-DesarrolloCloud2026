@@ -124,16 +124,16 @@ const FAILURES: Array<[string, Llm | null]> = [
   ["Groq responde 503 (servicio caído)", groqWith(async () => new Response("unavailable", { status: 503 }))],
   ["API key inválida (401)", groqWith(async () => new Response("unauthorized", { status: 401 }))],
   ["respuesta vacía", groqWith(async () => Response.json({ choices: [{ message: { content: "" } }] }))],
-  ["respuesta con un número inventado", groqWith(async () => Response.json({ choices: [{ message: { content: "Tu patrimonio creció un 15 %." } }] }))],
+  ["respuesta con un número inventado", groqWith(async () => Response.json({ choices: [{ message: { content: "Su patrimonio creció un 15 %." } }] }))],
 ];
 
 describe("resiliencia con el LLM caído (#36)", () => {
   it("control: con la IA andando, el insight sale ok", async () => {
-    const ok = groqWith(async () => Response.json({ choices: [{ message: { content: "El 62,5 % de tu patrimonio está en Binance." } }] }));
+    const ok = groqWith(async () => Response.json({ choices: [{ message: { content: "El 62,5 % de su patrimonio está en Binance." } }] }));
     const { insight, insightBody, metrics } = await scenario(ok);
 
     expect(insight.statusCode).toBe(201);
-    expect(insightBody).toMatchObject({ state: "ok", text: "El 62,5 % de tu patrimonio está en Binance." });
+    expect(insightBody).toMatchObject({ state: "ok", text: "El 62,5 % de su patrimonio está en Binance." });
     expect(metrics.statusCode).toBe(200);
   });
 

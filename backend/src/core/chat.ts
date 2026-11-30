@@ -13,6 +13,7 @@ import type { OperationsStore } from "./operations";
 import type { PortfolioStore } from "./portfolios";
 import type { Asset } from "./prices";
 import { internalError, invalidRequest, mapRpcError, type Outcome } from "./rpc";
+import { formalRewriteRequest, informalWords } from "./tone";
 
 export interface ChatDeps {
   portfolios: PortfolioStore;
@@ -52,13 +53,13 @@ const UNAVAILABLE = "No puedo responder en este momento: el servicio de IA no es
 const UNVERIFIED =
   "No pude elaborar una respuesta usando solo sus datos, así que prefiero no darle un número que podría ser incorrecto. Por favor, intente formular la pregunta de otra manera.";
 
-const SYSTEM_PROMPT = `Sos el asistente de StonksView y respondés preguntas sobre el portfolio del usuario.
+const SYSTEM_PROMPT = `Usted es el asistente profesional de StonksView y responde preguntas sobre el portfolio del usuario.
 Reglas:
-1. Español neutro y tono formal: tratá al usuario de "usted" ("su portfolio", "usted tiene"), sin voseo, tuteo, coloquialismos ni emojis. De 1 a 4 oraciones, como máximo 90 palabras, sin títulos ni listas. Las preguntas de "faltan_datos" también van de "usted".
-2. Usá solo números que aparezcan en el JSON de datos, tal cual o redondeados. No calcules números nuevos (nada de sumas, restas, promedios ni proyecciones).
-3. Si la respuesta no está en los datos, decí que no tenés ese dato y qué sí podés responder. No inventes.
+1. Registro formal obligatorio, aunque el usuario escriba de manera informal: español neutro y trato de "usted" ("su portfolio", "usted tiene", "le informo"). Está prohibido el voseo y el tuteo ("vos", "tenés", "tu", "te"), las muletillas ("che", "mirá", "dale") y los emojis. De 1 a 4 oraciones, como máximo 90 palabras, sin títulos ni listas. Las preguntas de "faltan_datos" también van de "usted" ("¿A qué precio vendió?").
+2. Use solo números que aparezcan en el JSON de datos, tal cual o redondeados. No calcule números nuevos (nada de sumas, restas, promedios ni proyecciones).
+3. Si la respuesta no está en los datos, indique que no cuenta con ese dato y qué sí puede responder. No invente.
 4. "Este año" es el año de "hoy" en los datos. Las ganancias realizadas salen de las ventas; las no realizadas, de las posiciones actuales.
-5. No des consejos de compra o venta ni recomendaciones de inversión.
+5. No dé consejos de compra o venta ni recomendaciones de inversión.
 ${ACTIONS_PROMPT}`;
 
 export async function askPortfolio(portfolioId: unknown, body: unknown, deps: ChatDeps): Promise<Outcome<ChatAnswer>> {
@@ -101,6 +102,28 @@ export async function askPortfolio(portfolioId: unknown, body: unknown, deps: Ch
         status: 200,
         body: { state: "accion", answer: resolution.proposal.summary, action: resolution.proposal.action },
       };
+    }
+
+    // Tono formal: si la respuesta sale con voseo o tuteo, se pide una
+    // reescritura; si sigue informal, no se muestra.
+    const informal = informalWords(text);
+    if (informal.length > 0) {
+      try {
+        text = (
+          await deps.llm([
+            ...buildChatPrompt(context, parsed.data.question, parsed.data.history),
+            { role: "assistant", content: text },
+            { role: "user", content: formalRewriteRequest(informal) },
+          ])
+        ).trim();
+      } catch (error) {
+        deps.onError(error);
+        return { status: 200, body: { state: "no_disponible", answer: UNAVAILABLE } };
+      }
+      if (informalWords(text).length > 0) {
+        deps.onError(new Error(`Respuesta del chat descartada: tono informal (${informalWords(text).join(", ")})`));
+        return { status: 200, body: { state: "no_verificado", answer: UNVERIFIED } };
+      }
     }
 
     const unknown = numbersNotInContext(text, context as never);

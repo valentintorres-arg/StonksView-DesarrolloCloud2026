@@ -69,15 +69,15 @@ const modelActionSchema = z.discriminatedUnion("accion", [
 export type ModelAction = z.infer<typeof modelActionSchema>;
 
 export const ACTIONS_PROMPT = `
-Además de responder, podés PROPONER acciones. Si el usuario pide hacer algo (crear una alerta, registrar una venta, transferir entre sedes, cargar una compra, guardar una foto del patrimonio o registrar un dividendo/staking/interés), respondé SOLO con un objeto JSON, sin texto alrededor, con una de estas formas:
+Además de responder, puede PROPONER acciones. Si el usuario pide hacer algo (crear una alerta, registrar una venta, transferir entre sedes, cargar una compra, guardar una foto del patrimonio o registrar un dividendo/staking/interés), responda SOLO con un objeto JSON, sin texto alrededor, con una de estas formas:
 {"accion":"crear_alerta","simbolo":"BTC","condicion":"below","precio":"55000"}
 {"accion":"registrar_venta","simbolo":"ETH","cantidad":"0.1","precio":"3200","sede":"Binance","metodo":"fifo"}
 {"accion":"transferir","simbolo":"BTC","desde":"Binance","hacia":"Ledger","cantidad":"todo","tipoDestino":"wallet"}
 {"accion":"cargar_lote","simbolo":"BTC","clase":"crypto","cantidad":"0.5","costo":"60000","sede":"Ledger","tipoSede":"wallet"}
 {"accion":"guardar_foto","etiqueta":"Fin de mes"}
 {"accion":"registrar_cobro","simbolo":"KO","clase":"stock","tipo":"dividend","monto":"12.5"}
-{"accion":"faltan_datos","pregunta":"¿A qué precio vendiste?"}
-Reglas de las acciones: "condicion" es "above" (sube de) o "below" (baja de). Números con punto decimal y sin separador de miles. "clase" es crypto, stock, etf, cedear, forex u other; si el activo ya está en las posiciones podés omitirla. "fecha" es AAAA-MM-DD y se omite si es hoy. "tipoSede"/"tipoDestino" es exchange, wallet, broker u other. Si falta un dato obligatorio (cantidad, precio, sede), usá "faltan_datos" con la pregunta. Nunca inventes datos que el usuario no dijo. Vos no ejecutás nada: el usuario confirma antes.`;
+{"accion":"faltan_datos","pregunta":"¿A qué precio vendió?"}
+Reglas de las acciones: "condicion" es "above" (sube de) o "below" (baja de). Números con punto decimal y sin separador de miles. "clase" es crypto, stock, etf, cedear, forex u other; si el activo ya está en las posiciones puede omitirla. "fecha" es AAAA-MM-DD y se omite si es hoy. "tipoSede"/"tipoDestino" es exchange, wallet, broker u other. Si falta un dato obligatorio (cantidad, precio, sede), use "faltan_datos" con la pregunta, en trato de "usted". Nunca invente datos que el usuario no dijo. Usted no ejecuta nada: el usuario confirma antes.`;
 
 // Saca el JSON de la respuesta del modelo (puede venir entre ```json ```).
 export function parseModelAction(raw: string): ModelAction | null {
@@ -177,7 +177,7 @@ export function resolveAction(action: ModelAction, ctx: ActionContext): Resoluti
         kind: "proposal",
         proposal: {
           action: { type: "alert", payload: { symbol, assetClass: cls, condition, targetPrice } },
-          summary: `Crear una alerta: avisarte cuando ${symbol} ${condition === "above" ? "suba de" : "baje de"} ${money(targetPrice, ctx.currency)}.`,
+          summary: `Crear una alerta: avisarle cuando ${symbol} ${condition === "above" ? "suba de" : "baje de"} ${money(targetPrice, ctx.currency)}.`,
         },
       };
     }
@@ -200,7 +200,7 @@ export function resolveAction(action: ModelAction, ctx: ActionContext): Resoluti
       if (compare(held, parsed.data.quantity) < 0) {
         return {
           kind: "message",
-          text: `No te alcanza: tenés ${n(held)} ${symbol}${action.sede ? ` en ${action.sede}` : ""} y querés vender ${n(parsed.data.quantity)}.`,
+          text: `La cantidad no alcanza: usted tiene ${n(held)} ${symbol}${action.sede ? ` en ${action.sede}` : ""} y desea vender ${n(parsed.data.quantity)}.`,
         };
       }
       const { quantity, salePrice, soldAt, sourceName } = parsed.data;
@@ -217,7 +217,7 @@ export function resolveAction(action: ModelAction, ctx: ActionContext): Resoluti
       if (sameSource(action.desde, action.hacia)) return { kind: "message", text: "La sede de origen y la de destino son la misma." };
       const lots = lotsOf(ctx, symbol, cls, action.desde);
       const held = toString(sum(lots.map((l) => l.quantity)));
-      if (lots.length === 0 || compare(held, 0) <= 0) return { kind: "message", text: `No tenés ${symbol} en ${action.desde}.` };
+      if (lots.length === 0 || compare(held, 0) <= 0) return { kind: "message", text: `Usted no tiene ${symbol} en ${action.desde}.` };
       let wanted: string;
       if (action.cantidad === "todo") wanted = held;
       else {
@@ -226,7 +226,7 @@ export function resolveAction(action: ModelAction, ctx: ActionContext): Resoluti
         wanted = parsedQty.data;
       }
       if (compare(held, wanted) < 0) {
-        return { kind: "message", text: `No te alcanza: tenés ${n(held)} ${symbol} en ${action.desde} y querés pasar ${n(wanted)}.` };
+        return { kind: "message", text: `La cantidad no alcanza: usted tiene ${n(held)} ${symbol} en ${action.desde} y desea transferir ${n(wanted)}.` };
       }
       // Se reparte entre los lotes de la sede, en orden, hasta cubrir la cantidad.
       const transfers: Array<{ fromHoldingId: string; quantity: string; toSourceName: string; toSourceType?: string }> = [];

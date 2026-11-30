@@ -83,7 +83,7 @@ describe("askPortfolio", () => {
     });
     // Si la acción no se puede, responde con el motivo y nada para confirmar.
     const tooMuch = await askPortfolio(P, { question: "Vendí 9 ETH" }, deps('{"accion":"registrar_venta","simbolo":"ETH","cantidad":"9","precio":"2100"}'));
-    expect(tooMuch).toEqual({ status: 200, body: { state: "ok", answer: "No te alcanza: tenés 2 ETH y querés vender 9." } });
+    expect(tooMuch).toEqual({ status: 200, body: { state: "ok", answer: "La cantidad no alcanza: usted tiene 2 ETH y desea vender 9." } });
   });
 
   it("descarta una respuesta con números inventados", async () => {
@@ -101,7 +101,7 @@ describe("askPortfolio", () => {
   });
 
   it("le manda al modelo la pregunta, el historial y los datos", async () => {
-    const d = deps("Tenés 2 ETH.");
+    const d = deps("Usted tiene 2 ETH.");
     await askPortfolio(P, { question: "¿Cuántos ETH tengo?", history: [{ role: "user", content: "hola" }] }, d);
     const messages = (d.llm as ReturnType<typeof vi.fn>).mock.calls[0]![0] as Array<{ role: string; content: string }>;
     expect(messages[0]!.content).toContain('"gananciasRealizadasPorAnio"');
@@ -130,5 +130,19 @@ describe("buildChatContext", () => {
       ["2025", "300.00"],
     ]);
     expect(ctx.gananciasRealizadasPorAnio[0]!.porActivo[0]).toMatchObject({ simbolo: "ETH", ventas: 2, ganancia: "400.00" });
+  });
+});
+
+describe("tono formal del chat", () => {
+  it("si la respuesta sigue informal después de reescribirla, no se muestra", async () => {
+    const d = deps("Che, mirá: tenés ETH en tu cartera.");
+    const out = await askPortfolio(P, { question: "che, ¿qué tengo?" }, d);
+
+    expect(d.llm).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ status: 200, body: { state: "no_verificado" } });
+    // El pedido de reescritura lleva la respuesta anterior y pide "usted".
+    const retry = (d.llm as ReturnType<typeof vi.fn>).mock.calls[1]![0] as Array<{ role: string; content: string }>;
+    expect(retry.at(-2)).toEqual({ role: "assistant", content: "Che, mirá: tenés ETH en tu cartera." });
+    expect(retry.at(-1)!.content).toContain("usted");
   });
 });
