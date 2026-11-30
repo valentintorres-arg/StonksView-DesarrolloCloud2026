@@ -56,8 +56,11 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   // Si se llegó desde una transferencia, el lote resaltado es el de destino.
   const transferred = params.get("transferencia") === "1";
   const [showSaved, setShowSaved] = useState(true);
-  const [source, setSource] = useState("");
-  const [assetClass, setAssetClass] = useState("");
+  // Filtros y activo abierto que pueden llegar por la URL desde el dashboard
+  // (?sede=, ?clase=, ?activo=clase-SÍMBOLO).
+  const [source, setSource] = useState(() => sourceKey(params.get("sede") ?? ""));
+  const [assetClass, setAssetClass] = useState(() => params.get("clase") ?? "");
+  const openedAsset = params.get("activo");
   // Posiciones expandidas. Vive acá para que sobrevivan a la recarga después
   // de borrar un lote. Arranca abierta la del lote resaltado.
   const [open, setOpen] = useState<Set<string> | null>(null);
@@ -82,7 +85,11 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
 
   const expanded =
     open ??
-    new Set(positions.filter((p) => p.lots.some((l) => l.id === highlighted)).map(positionKey));
+    new Set(
+      positions
+        .filter((p) => p.lots.some((l) => l.id === highlighted) || positionKey(p) === openedAsset)
+        .map(positionKey),
+    );
   const toggle = (key: string) => {
     const next = new Set(expanded);
     if (!next.delete(key)) next.add(key);
@@ -304,7 +311,8 @@ function PositionsTable({
   );
 }
 
-const positionKey = (p: Position) => `${p.assetClass}-${p.symbol}`;
+// También es el valor de ?activo= en la URL (lo arma el dashboard).
+export const positionKey = (p: Pick<Position, "assetClass" | "symbol">) => `${p.assetClass}-${p.symbol}`;
 
 function Gain({ value, percentValue, currency }: { value: string | null; percentValue?: string | null; currency: string }) {
   if (value === null) return <span className="text-neutral-500">—</span>;
