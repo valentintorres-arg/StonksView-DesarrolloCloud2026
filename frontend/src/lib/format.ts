@@ -6,6 +6,7 @@ const SOURCE_TYPES: Record<string, string> = {
   exchange: "Exchange",
   wallet: "Wallet",
   broker: "Broker",
+  bank: "Banco",
   other: "Otra",
 };
 

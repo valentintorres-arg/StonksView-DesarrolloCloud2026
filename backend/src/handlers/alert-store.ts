@@ -11,6 +11,9 @@ import type {
 } from "../core/alerts";
 import type { StoreResult } from "../core/portfolios";
 import type { LockupCheckStore, UpcomingLockupRow } from "../core/lockups";
+import { FX_ASSET, latestFx } from "../core/fx";
+import type { PriceRow } from "../core/dashboard";
+import type { MaturedDepositRow, TermDepositSettleStore } from "../core/term-deposits";
 
 async function currentUserId(client: SupabaseClient): Promise<string | null> {
   const { data } = await client.auth.getUser();
@@ -80,7 +83,7 @@ export function supabaseAlertStore(client: SupabaseClient): AlertStore {
   };
 }
 
-export function supabaseServiceAlertCheckStore(): (AlertCheckStore & LockupCheckStore) | null {
+export function supabaseServiceAlertCheckStore(): (AlertCheckStore & LockupCheckStore & TermDepositSettleStore) | null {
   const url = process.env.SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) return null;
@@ -124,6 +127,47 @@ export function supabaseServiceAlertCheckStore(): (AlertCheckStore & LockupCheck
     async deleteSubscriptionById(id: string): Promise<void> {
       const { error } = await client.from("push_subscriptions").delete().eq("id", id);
       if (error) throw error;
+    },
+
+    // Plazos fijos vencidos sin liquidar (issue #171), con dueño y moneda base.
+    async listMaturedDeposits(today: string): Promise<MaturedDepositRow[]> {
+      const { data, error } = await client
+        .from("term_deposits")
+        .select(
+          "id, portfolio_id, user_id, kind, currency, amount::text, tna::text, start_date, maturity_date, source_name, source_type, settled_at, notes, created_at, portfolios!inner(base_currency)",
+        )
+        .eq("kind", "plazo_fijo")
+        .is("settled_at", null)
+        .lte("maturity_date", today);
+      if (error) throw error;
+      type Raw = Omit<MaturedDepositRow, "base_currency"> & {
+        portfolios: { base_currency: string } | Array<{ base_currency: string }>;
+      };
+      return ((data ?? []) as unknown as Raw[]).map(({ portfolios, ...row }) => ({
+        ...row,
+        base_currency: (Array.isArray(portfolios) ? portfolios[0]?.base_currency : portfolios?.base_currency) ?? "USD",
+      }));
+    },
+
+    async latestFx() {
+      const { data, error } = await client
+        .from("price_cache")
+        .select("symbol, asset_class, source, price::text, currency, fetched_at")
+        .eq("symbol", FX_ASSET.symbol)
+        .eq("asset_class", FX_ASSET.assetClass);
+      if (error) throw error;
+      return latestFx((data ?? []) as PriceRow[]);
+    },
+
+    async settleTermDeposit(id: string, interest: string, receivedAt: string, symbol: string): Promise<boolean> {
+      const { data, error } = await client.rpc("settle_term_deposit", {
+        p_id: id,
+        p_interest: interest,
+        p_received_at: receivedAt,
+        p_symbol: symbol,
+      });
+      if (error) throw error;
+      return data === true;
     },
 
     async listUpcomingLockups(fromIso: string, toIso: string): Promise<UpcomingLockupRow[]> {

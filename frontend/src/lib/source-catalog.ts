@@ -29,12 +29,15 @@ export const SOURCE_CATALOG: KnownSource[] = [
   { name: "Cocos Capital", type: "broker" },
   { name: "PPI", type: "broker" },
   { name: "Schwab", type: "broker" },
-  // Bancos y billeteras virtuales (tipo "Otra": no hay un tipo banco)
-  { name: "Mercado Pago", type: "other" },
-  { name: "Banco Galicia", type: "other" },
-  { name: "Banco Santander", type: "other" },
-  { name: "BBVA", type: "other" },
-  { name: "Banco Nación", type: "other" },
-  { name: "Brubank", type: "other" },
-  { name: "Ualá", type: "other" },
+  // Bancos y billeteras virtuales (plazos fijos, FCI y saldos)
+  { name: "Mercado Pago", type: "bank" },
+  { name: "Banco Galicia", type: "bank" },
+  { name: "Banco Santander", type: "bank" },
+  { name: "BBVA", type: "bank" },
+  { name: "Banco Nación", type: "bank" },
+  { name: "Banco Macro", type: "bank" },
+  { name: "Banco Provincia", type: "bank" },
+  { name: "Brubank", type: "bank" },
+  { name: "Ualá", type: "bank" },
+  { name: "Naranja X", type: "bank" },
 ];

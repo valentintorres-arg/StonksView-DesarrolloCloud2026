@@ -171,6 +171,41 @@ export interface IncomeSummary {
   byKind: Array<{ kind: IncomeKind; total: string }>;
 }
 
+// Plazos fijos y FCI (issue #171). Valor e interés vienen calculados al día.
+export type TermDepositKind = "plazo_fijo" | "fci";
+
+export interface TermDeposit {
+  id: string;
+  portfolioId: string;
+  kind: TermDepositKind;
+  currency: string;
+  amount: string;
+  tna: string;
+  startDate: string;
+  maturityDate: string | null;
+  sourceName: string;
+  sourceType: string;
+  settledAt: string | null;
+  notes: string | null;
+  createdAt: string;
+  accruedDays: number;
+  interest: string;
+  value: string;
+  matured: boolean;
+}
+
+export interface NewTermDeposit {
+  kind: TermDepositKind;
+  currency: string;
+  amount: string;
+  tna: string;
+  startDate: string;
+  maturityDate?: string | null;
+  sourceName: string;
+  sourceType?: string;
+  notes?: string | null;
+}
+
 export interface NewIncome {
   symbol: string;
   assetClass: string;
@@ -497,6 +532,20 @@ export const api = {
       body: JSON.stringify(income),
     }),
   deleteIncome: (incomeId: string) => request<void>(`/income/${encodeURIComponent(incomeId)}`, { method: "DELETE" }),
+  listTermDeposits: (portfolioId: string) =>
+    request<{ items: TermDeposit[] }>(`/portfolios/${encodeURIComponent(portfolioId)}/term-deposits`),
+  createTermDeposit: (portfolioId: string, deposit: NewTermDeposit) =>
+    request<TermDeposit>(`/portfolios/${encodeURIComponent(portfolioId)}/term-deposits`, {
+      method: "POST",
+      body: JSON.stringify(deposit),
+    }),
+  updateTermDeposit: (depositId: string, patch: Partial<NewTermDeposit>) =>
+    request<TermDeposit>(`/term-deposits/${encodeURIComponent(depositId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  deleteTermDeposit: (depositId: string) =>
+    request<void>(`/term-deposits/${encodeURIComponent(depositId)}`, { method: "DELETE" }),
   listInsights: (portfolioId: string) => request<Insight[]>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),

@@ -26,6 +26,7 @@ import {
 } from "@/lib/holdings-table";
 import { errorMessage, useLoad } from "@/lib/use-load";
 import { PlusIcon } from "@/components/icons";
+import { TermDepositsSection } from "@/components/term-deposits";
 
 export function HoldingsScreen() {
   return (
@@ -33,6 +34,12 @@ export function HoldingsScreen() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Tenencias</h1>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href="/tenencias/plazo-fijo/"
+            className="rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+          >
+            Plazo fijo / FCI
+          </Link>
           <Link
             href="/tenencias/importar/"
             className="rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800"
@@ -48,7 +55,14 @@ export function HoldingsScreen() {
           </Link>
         </div>
       </div>
-      <PortfolioGate>{(portfolio) => <PortfolioHoldings key={portfolio.id} portfolio={portfolio} />}</PortfolioGate>
+      <PortfolioGate>
+        {(portfolio) => (
+          <>
+            <PortfolioHoldings key={portfolio.id} portfolio={portfolio} />
+            <TermDepositsSection key={`td-${portfolio.id}`} portfolio={portfolio} />
+          </>
+        )}
+      </PortfolioGate>
     </div>
   );
 }
@@ -94,8 +108,11 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   if (data.state === "loading") return <Status variant="list">Cargando tenencias…</Status>;
   if (data.state === "error") return <ErrorBox message={data.message} onRetry={reload} />;
 
-  const { positions, holdingList } = data.data;
+  const { holdingList } = data.data;
   const holdings = new Map((holdingList ?? []).map((h) => [h.id, h]));
+  // Los plazos fijos y FCI llegan como posiciones del dashboard pero no son
+  // lotes de holdings: se muestran en su propia sección.
+  const positions = data.data.positions.filter((p) => p.lots.some((l) => holdings.has(l.id)));
   if (positions.length === 0) {
     return (
       <div className="mt-12 text-center">

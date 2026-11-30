@@ -25,6 +25,13 @@ import { listOperations, type OperationsStore } from "../core/operations";
 import { getPriceHistory, type HistoryCache, type HistoryProvider, type HistoryWriter } from "../core/price-history";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
 import { createIncome, deleteIncome, listIncome, type IncomeStore } from "../core/income";
+import {
+  createTermDeposit,
+  deleteTermDeposit,
+  listTermDeposits,
+  updateTermDeposit,
+  type TermDepositStore,
+} from "../core/term-deposits";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import {
@@ -35,6 +42,7 @@ import {
   supabaseHistoryWriter,
   supabaseSnapshotStore,
   supabaseIncomeStore,
+  supabaseTermDepositStore,
 } from "./portfolio-store";
 import { coinGeckoHistoryProvider, yahooHistoryProvider } from "./history-providers";
 import { yahooNewsProvider } from "./news-provider";
@@ -53,6 +61,8 @@ export interface Stores extends PriceRefreshDeps {
   operations?: OperationsStore;
   // Dividendos y cobros (tarea 5.14).
   income?: IncomeStore;
+  // Plazos fijos y FCI (issue #171).
+  termDeposits?: TermDepositStore;
   // Historial de precio por activo (tarea 5.12).
   history?: { cache: HistoryCache; writer: HistoryWriter | null; providers: HistoryProvider[] };
   // Borrar la cuenta (issue #117).
@@ -67,6 +77,11 @@ const NO_SNAPSHOTS: Outcome<never> = {
 const NO_INCOME: Outcome<never> = {
   status: 500,
   body: { error: "internal_error", message: "Los cobros no están disponibles" },
+};
+
+const NO_TERM_DEPOSITS: Outcome<never> = {
+  status: 500,
+  body: { error: "internal_error", message: "Los plazos fijos y FCI no están disponibles" },
 };
 
 const NO_OPERATIONS: Outcome<never> = {
@@ -96,6 +111,10 @@ export const ROUTES = [
   "GET /portfolios/{portfolioId}/income",
   "POST /portfolios/{portfolioId}/income",
   "DELETE /income/{incomeId}",
+  "GET /portfolios/{portfolioId}/term-deposits",
+  "POST /portfolios/{portfolioId}/term-deposits",
+  "PATCH /term-deposits/{depositId}",
+  "DELETE /term-deposits/{depositId}",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -126,6 +145,7 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
         onError,
         refresh,
         stores.income,
+        stores.termDeposits,
       );
     case "PATCH /holdings/{holdingId}":
       return updateHolding(params.holdingId, body, store, onError);
@@ -157,7 +177,16 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return listSnapshots(params.portfolioId, store, stores.snapshots, onError);
     case "POST /portfolios/{portfolioId}/snapshots":
       if (!stores.snapshots) return Promise.resolve(NO_SNAPSHOTS);
-      return createSnapshot(params.portfolioId, body, store, stores.snapshots, stores.prices, onError, refresh);
+      return createSnapshot(
+        params.portfolioId,
+        body,
+        store,
+        stores.snapshots,
+        stores.prices,
+        onError,
+        refresh,
+        stores.termDeposits,
+      );
     case "GET /portfolios/{portfolioId}/operations":
       if (!stores.operations) return Promise.resolve(NO_OPERATIONS);
       return listOperations(params.portfolioId, store, stores.operations, onError);
@@ -170,6 +199,18 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
     case "DELETE /income/{incomeId}":
       if (!stores.income) return Promise.resolve(NO_INCOME);
       return deleteIncome(params.incomeId, stores.income, onError);
+    case "GET /portfolios/{portfolioId}/term-deposits":
+      if (!stores.termDeposits) return Promise.resolve(NO_TERM_DEPOSITS);
+      return listTermDeposits(params.portfolioId, store, stores.termDeposits, onError);
+    case "POST /portfolios/{portfolioId}/term-deposits":
+      if (!stores.termDeposits) return Promise.resolve(NO_TERM_DEPOSITS);
+      return createTermDeposit(params.portfolioId, body, store, stores.termDeposits, onError);
+    case "PATCH /term-deposits/{depositId}":
+      if (!stores.termDeposits) return Promise.resolve(NO_TERM_DEPOSITS);
+      return updateTermDeposit(params.depositId, body, stores.termDeposits, onError);
+    case "DELETE /term-deposits/{depositId}":
+      if (!stores.termDeposits) return Promise.resolve(NO_TERM_DEPOSITS);
+      return deleteTermDeposit(params.depositId, stores.termDeposits, onError);
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
@@ -206,6 +247,7 @@ export const handler = withRequestLog(
       snapshots: supabaseSnapshotStore(client),
       operations: supabaseOperationsStore(client),
       income: supabaseIncomeStore(client),
+      termDeposits: supabaseTermDepositStore(client),
       history: { cache: supabaseHistoryCache(client), writer: historyWriter, providers: historyProviders },
       account: {
         async currentUserId() {

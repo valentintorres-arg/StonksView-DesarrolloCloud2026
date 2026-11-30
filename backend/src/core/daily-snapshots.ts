@@ -9,6 +9,7 @@ import { startOfArgentinaDay } from "./insights";
 import type { PortfolioStore, StoreResult } from "./portfolios";
 import type { Asset } from "./prices";
 import { createSnapshot, type SnapshotStore } from "./snapshots";
+import type { TermDepositStore } from "./term-deposits";
 
 export const AUTOMATIC_LABEL = "Automática";
 
@@ -23,6 +24,7 @@ export interface DailySnapshotDeps {
   snapshots: DailySnapshotStore;
   prices: PriceStore;
   refresh?: (assets: Asset[], cached: PriceRow[]) => Promise<PriceRow[]>;
+  termDeposits?: TermDepositStore;
   now?: () => Date;
   onError: (error: unknown) => void;
 }
@@ -73,6 +75,7 @@ export async function takeDailySnapshots(deps: DailySnapshotDeps): Promise<Daily
         deps.prices,
         deps.onError,
         deps.refresh,
+        deps.termDeposits,
       );
       if (outcome.status === 201) summary.created++;
       else throw new Error(`createSnapshot respondió ${outcome.status}`);

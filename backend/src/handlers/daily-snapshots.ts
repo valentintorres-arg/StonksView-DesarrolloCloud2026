@@ -3,7 +3,12 @@
 // usuario: tiene que ver los portfolios de todos.
 
 import { takeDailySnapshots } from "../core/daily-snapshots";
-import { supabaseDailySnapshotStore, supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
+import {
+  supabaseDailySnapshotStore,
+  supabasePortfolioStore,
+  supabasePriceStore,
+  supabaseTermDepositStore,
+} from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher } from "./price-refresh";
 import { supabaseService } from "./supabase";
 
@@ -21,6 +26,7 @@ export async function handler() {
     snapshots: supabaseDailySnapshotStore(client),
     prices: supabasePriceStore(client),
     refresh: priceRefresher(priceDeps),
+    termDeposits: supabaseTermDepositStore(client),
     onError: (error) => console.error("Foto diaria falló", error),
   });
 

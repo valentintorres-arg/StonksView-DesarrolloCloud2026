@@ -3,6 +3,7 @@
 // las mismas métricas que el dashboard; la serie de fotos arma el gráfico de
 // evolución. Las fotos no se editan: se agregan y se leen.
 
+import type { TermDepositStore } from "./term-deposits";
 import { z } from "zod";
 import { getDashboard, type PriceRow, type PriceStore } from "./dashboard";
 import type { Asset } from "./prices";
@@ -68,12 +69,14 @@ export async function createSnapshot(
   prices: PriceStore,
   onError: (error: unknown) => void,
   refresh?: (assets: Asset[], cached: PriceRow[]) => Promise<PriceRow[]>,
+  // Plazos fijos y FCI (issue #171), para que la foto coincida con el dashboard.
+  termDeposits?: TermDepositStore,
 ): Promise<Outcome<Snapshot>> {
   const parsed = bodySchema.safeParse(body ?? {});
   if (!parsed.success) return invalidRequest("La foto del patrimonio no es válida", parsed.error);
 
   // Mismo cálculo que el dashboard: la foto coincide con lo que se ve.
-  const dashboard = await getDashboard({ portfolioId }, store, prices, onError, refresh);
+  const dashboard = await getDashboard({ portfolioId }, store, prices, onError, refresh, undefined, termDeposits);
   if (dashboard.status !== 200) return dashboard as Outcome<never>;
   const { metrics } = dashboard.body;
 

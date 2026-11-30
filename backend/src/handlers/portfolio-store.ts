@@ -12,6 +12,7 @@ import type { HistoryCache, HistoryRow, HistoryWriter } from "../core/price-hist
 import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 import type { IncomeRow, IncomeStore } from "../core/income";
+import type { TermDepositRow, TermDepositStore } from "../core/term-deposits";
 
 
 const PORTFOLIO_COLUMNS = "id, name, base_currency, created_at";
@@ -239,6 +240,51 @@ export function supabaseIncomeStore(client: SupabaseClient): IncomeStore {
     async deleteIncome(id) {
       const response = await client.from("income").delete().eq("id", id).select("id");
       if (response.error) return result<boolean>(response as unknown as Response<boolean>, false);
+      return { data: (response.data?.length ?? 0) > 0, error: null };
+    },
+  };
+}
+
+// Plazos fijos y FCI (issue #171).
+const TERM_DEPOSIT_COLUMNS =
+  "id, portfolio_id, kind, currency, amount::text, tna::text, start_date, maturity_date, source_name, source_type, settled_at, notes, created_at";
+
+export function supabaseTermDepositStore(client: SupabaseClient): TermDepositStore {
+  type R<T> = Response<T>;
+  return {
+    async listTermDeposits(portfolioId) {
+      const response = await client
+        .from("term_deposits")
+        .select(TERM_DEPOSIT_COLUMNS)
+        .eq("portfolio_id", portfolioId)
+        .order("start_date", { ascending: false })
+        .order("created_at", { ascending: false });
+      return result<TermDepositRow[]>(response as unknown as R<TermDepositRow[]>, []);
+    },
+
+    async getTermDeposit(id) {
+      const response = await client.from("term_deposits").select(TERM_DEPOSIT_COLUMNS).eq("id", id).maybeSingle();
+      return result<TermDepositRow | null>(response as unknown as R<TermDepositRow | null>, null);
+    },
+
+    async createTermDeposit(input) {
+      const response = await client.from("term_deposits").insert(input).select(TERM_DEPOSIT_COLUMNS).single();
+      return result<TermDepositRow>(response as unknown as R<TermDepositRow>, null as never);
+    },
+
+    async updateTermDeposit(id, patch) {
+      const response = await client
+        .from("term_deposits")
+        .update(patch)
+        .eq("id", id)
+        .select(TERM_DEPOSIT_COLUMNS)
+        .maybeSingle();
+      return result<TermDepositRow | null>(response as unknown as R<TermDepositRow | null>, null);
+    },
+
+    async deleteTermDeposit(id) {
+      const response = await client.from("term_deposits").delete().eq("id", id).select("id");
+      if (response.error) return result<boolean>(response as unknown as R<boolean>, false);
       return { data: (response.data?.length ?? 0) > 0, error: null };
     },
   };
