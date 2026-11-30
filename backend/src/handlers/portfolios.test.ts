@@ -18,6 +18,8 @@ function fakeStore(): PortfolioStore {
     createHolding: vi.fn(),
     updateHolding: vi.fn(async () => ({ data: null, error: null })),
     deleteHolding: vi.fn(async () => ({ data: true, error: null })),
+    renamePortfolio: vi.fn(async () => ({ data: null, error: null })),
+    deletePortfolio: vi.fn(async () => ({ data: null, error: null })),
   };
 }
 

@@ -20,6 +20,8 @@ export const ROUTES: Route[] = [
   { method: "GET", path: "/portfolios/{portfolioId}/holdings", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/holdings", handler: portfolios },
   { method: "GET", path: "/portfolios/{portfolioId}/metrics", handler: portfolios },
+  { method: "PATCH", path: "/portfolios/{portfolioId}", handler: portfolios },
+  { method: "DELETE", path: "/portfolios/{portfolioId}", handler: portfolios },
   { method: "PATCH", path: "/holdings/{holdingId}", handler: portfolios },
   { method: "DELETE", path: "/holdings/{holdingId}", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/insights", handler: insights },

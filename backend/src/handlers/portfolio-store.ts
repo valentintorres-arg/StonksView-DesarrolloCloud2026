@@ -45,6 +45,22 @@ export function supabasePortfolioStore(client: SupabaseClient): PortfolioStore &
       return result<PortfolioRow>(response as Response<PortfolioRow>, null as never);
     },
 
+    async renamePortfolio(id, name) {
+      // Sin fila de vuelta = no existe o RLS no deja verlo: 404 arriba.
+      const response = await client
+        .from("portfolios")
+        .update({ name })
+        .eq("id", id)
+        .select(PORTFOLIO_COLUMNS)
+        .maybeSingle();
+      return result<PortfolioRow | null>(response as Response<PortfolioRow>, null);
+    },
+
+    async deletePortfolio(id) {
+      const response = await client.rpc("delete_portfolio", { p_portfolio_id: id });
+      return response.error ? result<null>(response as Response<null>, null) : { data: null, error: null };
+    },
+
     async listHoldings(portfolioId, includeClosed) {
       let query = client.from("holdings").select(HOLDING_COLUMNS).eq("portfolio_id", portfolioId);
       if (!includeClosed) query = query.gt("quantity", 0);

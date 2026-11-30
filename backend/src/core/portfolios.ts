@@ -63,6 +63,10 @@ export interface PortfolioStore {
   // null si no existe o no es del usuario (RLS).
   getPortfolio(id: string): Promise<StoreResult<PortfolioRow | null>>;
   createPortfolio(input: NewPortfolio): Promise<StoreResult<PortfolioRow>>;
+  // null si no existe o no es del usuario (RLS).
+  renamePortfolio(id: string, name: string): Promise<StoreResult<PortfolioRow | null>>;
+  // Borra el portfolio y todo lo suyo (delete_portfolio). Error P0002 si no es del usuario.
+  deletePortfolio(id: string): Promise<StoreResult<null>>;
   listHoldings(portfolioId: string, includeClosed: boolean): Promise<StoreResult<HoldingRow[]>>;
   createHolding(input: NewHolding): Promise<StoreResult<HoldingRow>>;
   // null si no existe o no es del usuario (RLS).
@@ -143,6 +147,10 @@ export const createPortfolioSchema = z.object({
     .regex(/^[A-Z]{3}$/, { message: "baseCurrency debe ser un código ISO 4217 (ej. USD)" })
     .default("USD"),
 });
+
+export const renamePortfolioSchema = z
+  .object({ name: z.string().trim().min(1, { message: "El nombre es obligatorio" }).max(80, { message: "El nombre admite hasta 80 caracteres" }) })
+  .strict();
 
 export const createHoldingSchema = z.object({
   symbol: z.string().trim().min(1, { message: "El símbolo es obligatorio" }).toUpperCase(),
@@ -317,6 +325,40 @@ export async function deleteHolding(
   if (!result) return internalError(HOLDING_MESSAGES.internal);
   if (result.error) return mapRpcError(result.error, HOLDING_MESSAGES, onError);
   if (!result.data) return notFound(HOLDING_MESSAGES.notFound);
+  return { status: 204, body: null };
+}
+
+export async function renamePortfolio(
+  portfolioId: unknown,
+  input: unknown,
+  store: PortfolioStore,
+  onError: OnError,
+): Promise<Outcome<Portfolio>> {
+  const parsedId = id("portfolioId").safeParse(portfolioId);
+  if (!parsedId.success) return invalidRequest("El portfolio no es válido", parsedId.error);
+  const parsed = renamePortfolioSchema.safeParse(input);
+  if (!parsed.success) return invalidRequest("El nombre no es válido", parsed.error);
+
+  const result = await safe(() => store.renamePortfolio(parsedId.data, parsed.data.name), onError);
+  if (!result) return internalError(PORTFOLIO_MESSAGES.internal);
+  if (result.error) return mapRpcError(result.error, PORTFOLIO_MESSAGES, onError);
+  if (!result.data) return notFound(PORTFOLIO_MESSAGES.notFound);
+  return { status: 200, body: toPortfolio(result.data) };
+}
+
+// Borra el portfolio con todos sus lotes, operaciones, fotos, alertas e
+// insights (delete_portfolio, migración 07). La confirmación la pide la app.
+export async function deletePortfolio(
+  portfolioId: unknown,
+  store: PortfolioStore,
+  onError: OnError,
+): Promise<Outcome<null>> {
+  const parsedId = id("portfolioId").safeParse(portfolioId);
+  if (!parsedId.success) return invalidRequest("El portfolio no es válido", parsedId.error);
+
+  const result = await safe(() => store.deletePortfolio(parsedId.data), onError);
+  if (!result) return internalError(PORTFOLIO_MESSAGES.internal);
+  if (result.error) return mapRpcError(result.error, PORTFOLIO_MESSAGES, onError);
   return { status: 204, body: null };
 }
 

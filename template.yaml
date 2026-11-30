@@ -249,6 +249,18 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/holdings
             Method: POST
+        RenamePortfolio:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}
+            Method: PATCH
+        DeletePortfolio:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}
+            Method: DELETE
         PortfolioMetrics:
           Type: HttpApi
           Properties:

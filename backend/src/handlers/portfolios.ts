@@ -11,9 +11,11 @@ import {
   createHolding,
   createPortfolio,
   deleteHolding,
+  deletePortfolio,
   listHoldings,
   listPortfolios,
   type PortfolioStore,
+  renamePortfolio,
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
@@ -56,6 +58,8 @@ export type StoreFactory = (accessToken: string) => Stores;
 export const ROUTES = [
   "GET /portfolios",
   "POST /portfolios",
+  "PATCH /portfolios/{portfolioId}",
+  "DELETE /portfolios/{portfolioId}",
   "GET /portfolios/{portfolioId}/holdings",
   "POST /portfolios/{portfolioId}/holdings",
   "GET /portfolios/{portfolioId}/metrics",
@@ -79,6 +83,10 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
       return listPortfolios(store, onError);
     case "POST /portfolios":
       return createPortfolio(body, store, onError);
+    case "PATCH /portfolios/{portfolioId}":
+      return renamePortfolio(params.portfolioId, body, store, onError);
+    case "DELETE /portfolios/{portfolioId}":
+      return deletePortfolio(params.portfolioId, store, onError);
     case "GET /portfolios/{portfolioId}/holdings":
       return listHoldings(params.portfolioId, query.includeClosed === "true", store, onError);
     case "POST /portfolios/{portfolioId}/holdings":

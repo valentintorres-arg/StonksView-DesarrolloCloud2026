@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api";
-import { assetClassLabel, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
+import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
@@ -88,6 +88,10 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
           ·{" "}
           <Link href="/rebalanceo/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Rebalancear
+          </Link>{" "}
+          ·{" "}
+          <Link href="/portfolios/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Portfolios
           </Link>
         </p>
       </div>
@@ -336,6 +340,7 @@ function CounterpartyRiskSection({
 
 function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
   const [name, setName] = useState("Principal");
+  const [currency, setCurrency] = useState("USD");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -345,7 +350,7 @@ function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
     setPending(true);
     setError(null);
     try {
-      onCreated(await api.createPortfolio(name.trim()));
+      onCreated(await api.createPortfolio(name.trim(), currency));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -365,8 +370,24 @@ function CreatePortfolio({ onCreated }: { onCreated: (p: Portfolio) => void }) {
           id="portfolio-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
+          className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
         />
+        <label htmlFor="portfolio-currency" className="sr-only">
+          Moneda base
+        </label>
+        <select
+          id="portfolio-currency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+          title="Moneda base"
+          className="rounded-md border border-neutral-300 bg-transparent px-2 py-2 text-sm dark:border-neutral-700"
+        >
+          {CURRENCY_OPTIONS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.value}
+            </option>
+          ))}
+        </select>
         <button
           type="submit"
           disabled={pending}

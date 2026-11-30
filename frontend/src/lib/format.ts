@@ -51,6 +51,16 @@ export const assetClassLabel = (assetClass: string) => ASSET_CLASSES[assetClass]
 // Opciones de los selectores, en el orden en que se muestran. Los valores son
 // los que admite el CHECK de la base.
 export const SOURCE_TYPE_OPTIONS = Object.entries(SOURCE_TYPES).map(([value, label]) => ({ value, label }));
+// Monedas base para un portfolio (issue #91). Los precios de Mercado vienen en
+// USD (cripto, acciones, ETF) o ARS (CEDEAR): un lote se valúa solo si el
+// precio está en la moneda del portfolio.
+export const CURRENCY_OPTIONS = [
+  { value: "USD", label: "USD · Dólar estadounidense" },
+  { value: "ARS", label: "ARS · Peso argentino" },
+  { value: "EUR", label: "EUR · Euro" },
+  { value: "BRL", label: "BRL · Real brasileño" },
+];
+
 export const ASSET_CLASS_OPTIONS = ["crypto", "stock", "etf", "cedear", "forex", "other"].map((value) => ({
   value,
   label: ASSET_CLASSES[value]!,

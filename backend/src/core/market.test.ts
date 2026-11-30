@@ -12,6 +12,8 @@ function fakeStores(portfolios: PortfolioRow[], holdingsByPortfolio: Record<stri
     createHolding: async () => ({ data: null as never, error: null }),
     updateHolding: async () => ({ data: null, error: null }),
     deleteHolding: async () => ({ data: false, error: null }),
+    renamePortfolio: async () => ({ data: null, error: null }),
+    deletePortfolio: async () => ({ data: null, error: null }),
   };
 
   const priceStore: PriceStore = {

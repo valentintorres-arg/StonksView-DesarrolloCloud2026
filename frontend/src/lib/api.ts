@@ -357,6 +357,10 @@ export const api = {
   listPortfolios: () => request<Portfolio[]>("/portfolios"),
   createPortfolio: (name: string, baseCurrency = "USD") =>
     request<Portfolio>("/portfolios", { method: "POST", body: JSON.stringify({ name, baseCurrency }) }),
+  renamePortfolio: (portfolioId: string, name: string) =>
+    request<Portfolio>(`/portfolios/${encodeURIComponent(portfolioId)}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deletePortfolio: (portfolioId: string) =>
+    request<void>(`/portfolios/${encodeURIComponent(portfolioId)}`, { method: "DELETE" }),
   listHoldings: (portfolioId: string) => request<Holding[]>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`),
   createHolding: (portfolioId: string, holding: NewHolding) =>
     request<Holding>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings`, {
