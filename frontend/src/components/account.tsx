@@ -1,9 +1,11 @@
 "use client";
 
-// Mi cuenta (issue #117): exportar todos los datos en JSON y borrar la cuenta.
+// Mi cuenta (issue #117): apariencia, clave de IA, exportar todos los datos en
+// JSON y borrar la cuenta.
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { LlmSettingsForm } from "@/components/llm-settings-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -76,6 +78,8 @@ export function AccountScreen() {
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
       <h1 className="text-2xl font-bold">Mi cuenta</h1>
       <p className="mt-1 text-sm text-neutral-500">{email}</p>
+
+      <AppearanceSettings />
 
       <LlmSettingsForm />
 

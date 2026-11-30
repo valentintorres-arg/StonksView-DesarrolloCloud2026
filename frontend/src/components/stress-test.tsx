@@ -56,7 +56,7 @@ function Simulator({ portfolio }: { portfolio: Portfolio }) {
     setShocks((s) => ({ ...s, byAsset: withValue(s.byAsset, k, v) }));
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <section className="space-y-5">
         <div>
           <h2 className="text-sm font-semibold">Escenarios rápidos</h2>
@@ -129,31 +129,33 @@ function Simulator({ portfolio }: { portfolio: Portfolio }) {
           <span className={`font-medium ${tone(result.gainAfter)}`}>{signedMoney(String(result.gainAfter), currency)}</span>
         </p>
 
-        <table className="mt-5 w-full text-left text-sm">
-          <thead className="text-neutral-500">
-            <tr>
-              <th className="py-1.5">Activo</th>
-              <th className="py-1.5 text-right">Cambio</th>
-              <th className="py-1.5 text-right">Hoy</th>
-              <th className="py-1.5 text-right">Escenario</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {result.rows.map((r) => (
-              <tr key={r.key}>
-                <td className="py-2">
-                  <Link href={assetHref(r.symbol, r.assetClass)} className="font-medium hover:underline">
-                    {r.symbol}
-                  </Link>{" "}
-                  <span className="text-xs text-neutral-500">{assetClassLabel(r.assetClass)}</span>
-                </td>
-                <td className={`py-2 text-right tabular-nums ${tone(r.shock)}`}>{r.shock ? percent(String(r.shock), true) : "—"}</td>
-                <td className="py-2 text-right tabular-nums">{money(String(r.before), currency)}</td>
-                <td className={`py-2 text-right tabular-nums ${tone(r.after - r.before)}`}>{money(String(r.after), currency)}</td>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-sm">
+            <thead className="text-neutral-500">
+              <tr>
+                <th className="py-1.5">Activo</th>
+                <th className="py-1.5 text-right">Cambio</th>
+                <th className="py-1.5 text-right">Hoy</th>
+                <th className="py-1.5 text-right">Escenario</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {result.rows.map((r) => (
+                <tr key={r.key}>
+                  <td className="py-2">
+                    <Link href={assetHref(r.symbol, r.assetClass)} className="font-medium hover:underline">
+                      {r.symbol}
+                    </Link>{" "}
+                    <span className="text-xs text-neutral-500">{assetClassLabel(r.assetClass)}</span>
+                  </td>
+                  <td className={`py-2 text-right tabular-nums ${tone(r.shock)}`}>{r.shock ? percent(String(r.shock), true) : "—"}</td>
+                  <td className="py-2 text-right tabular-nums">{money(String(r.before), currency)}</td>
+                  <td className={`py-2 text-right tabular-nums ${tone(r.after - r.before)}`}>{money(String(r.after), currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {dashboard.data.metrics.unpricedHoldings.length > 0 && (
           <p className="mt-3 text-xs text-neutral-500">Las tenencias sin precio no entran en la simulación.</p>
         )}

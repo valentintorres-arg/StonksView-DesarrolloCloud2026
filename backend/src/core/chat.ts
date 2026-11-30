@@ -48,13 +48,13 @@ const bodySchema = z
 const idSchema = z.uuid({ message: "portfolioId debe ser un UUID" });
 const MESSAGES = { notFound: "El portfolio no existe", internal: "No se pudo responder la pregunta" };
 
-const UNAVAILABLE = "No puedo responder ahora: el servicio de IA no está disponible. Probá de nuevo en un rato.";
+const UNAVAILABLE = "No puedo responder en este momento: el servicio de IA no está disponible. Por favor, intente nuevamente en unos minutos.";
 const UNVERIFIED =
-  "No pude armar una respuesta usando solo tus datos, así que prefiero no darte un número que podría estar mal. Probá preguntarlo de otra forma.";
+  "No pude elaborar una respuesta usando solo sus datos, así que prefiero no darle un número que podría ser incorrecto. Por favor, intente formular la pregunta de otra manera.";
 
 const SYSTEM_PROMPT = `Sos el asistente de StonksView y respondés preguntas sobre el portfolio del usuario.
 Reglas:
-1. Castellano rioplatense, de 1 a 4 oraciones, como máximo 90 palabras, sin títulos ni listas.
+1. Español neutro y tono formal: tratá al usuario de "usted" ("su portfolio", "usted tiene"), sin voseo, tuteo, coloquialismos ni emojis. De 1 a 4 oraciones, como máximo 90 palabras, sin títulos ni listas. Las preguntas de "faltan_datos" también van de "usted".
 2. Usá solo números que aparezcan en el JSON de datos, tal cual o redondeados. No calcules números nuevos (nada de sumas, restas, promedios ni proyecciones).
 3. Si la respuesta no está en los datos, decí que no tenés ese dato y qué sí podés responder. No inventes.
 4. "Este año" es el año de "hoy" en los datos. Las ganancias realizadas salen de las ventas; las no realizadas, de las posiciones actuales.
