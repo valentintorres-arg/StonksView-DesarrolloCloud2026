@@ -17,7 +17,7 @@ import {
   type RpcResponse,
 } from "./rpc";
 
-export const SOURCE_TYPES = ["exchange", "wallet", "broker", "other"] as const;
+export const SOURCE_TYPES = ["exchange", "wallet", "broker", "bank", "other"] as const;
 
 export const transferRequestSchema = z.object({
   fromHoldingId: z.uuid({ message: "fromHoldingId debe ser un UUID" }),

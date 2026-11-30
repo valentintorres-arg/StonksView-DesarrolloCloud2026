@@ -17,6 +17,7 @@ import { summarizeIncome, totalReturn, type IncomeStore, type IncomeSummary, typ
 import { computePortfolioMetrics, type HoldingLot, type PortfolioMetrics } from "./metrics";
 import type { PortfolioStore, StoreResult } from "./portfolios";
 import { internalError, invalidRequest, mapRpcError, type Outcome } from "./rpc";
+import { isTermDepositSymbol, termDepositLots, todayInArgentina, type TermDepositStore } from "./term-deposits";
 
 export interface PriceRow {
   symbol: string;
@@ -77,6 +78,9 @@ export async function getDashboard(
   refresh?: (assets: Asset[], cached: PriceRow[]) => Promise<PriceRow[]>,
   // Cobros del portfolio (tarea 5.14); sin él el rendimiento no los incluye.
   incomeStore?: IncomeStore,
+  // Plazos fijos y FCI (issue #171); sin él no suman al patrimonio.
+  termDepositStore?: TermDepositStore,
+  now: Date = new Date(),
 ): Promise<Outcome<DashboardResult>> {
   const parsed = querySchema.safeParse(input);
   if (!parsed.success) return invalidRequest("El pedido de métricas no es válido", parsed.error);
@@ -91,8 +95,16 @@ export async function getDashboard(
     const holdings = await store.listHoldings(portfolioId, false);
     if (holdings.error) return mapRpcError(holdings.error, MESSAGES, onError);
 
+    // Plazos fijos y FCI: si fallan se muestra igual el dashboard sin ellos.
+    let deposits: Awaited<ReturnType<TermDepositStore["listTermDeposits"]>>["data"] = [];
+    if (termDepositStore) {
+      const rows = await termDepositStore.listTermDeposits(portfolioId);
+      if (rows.error) onError(rows.error);
+      else deposits = rows.data ?? [];
+    }
+
     // Con moneda base ARS o USD también se pide el dólar MEP para convertir.
-    const wantsFx = otherCurrency(currency) !== null && holdings.data.length > 0;
+    const wantsFx = otherCurrency(currency) !== null && (holdings.data.length > 0 || deposits.length > 0);
     const symbols = [...new Set([...holdings.data.map((h) => h.symbol), ...(wantsFx ? [FX_ASSET.symbol] : [])])];
     const cached = symbols.length ? await prices.pricesFor(symbols) : { data: [], error: null };
     if (cached.error) return mapRpcError(cached.error, MESSAGES, onError);
@@ -105,6 +117,7 @@ export async function getDashboard(
     const fx = wantsFx ? latestFx(rows) : null;
     const latest = latestPrices(rows, currency, fx);
 
+    const depositLots = termDepositLots(deposits, currency, fx, todayInArgentina(now)).lots;
     const lots: HoldingLot[] = holdings.data.map((h) => ({
       id: h.id,
       symbol: h.symbol,
@@ -115,9 +128,12 @@ export async function getDashboard(
       sourceName: h.source_name,
       sourceType: h.source_type,
     }));
+    lots.push(...depositLots);
     const metrics = computePortfolioMetrics(
       lots,
-      (symbol, assetClass) => latest.get(priceKey(symbol, assetClass))?.price,
+      // Los depósitos ya vienen valuados: cantidad = valor, precio 1.
+      (symbol, assetClass) =>
+        isTermDepositSymbol(symbol, assetClass) ? "1" : latest.get(priceKey(symbol, assetClass))?.price,
       concentrationThreshold ? { concentrationThresholdPercent: concentrationThreshold } : {},
     );
 

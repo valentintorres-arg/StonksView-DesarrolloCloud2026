@@ -62,6 +62,8 @@ export function demoResponse(path: string): unknown {
       return data.alerts;
     case "income":
       return data.income;
+    case "term-deposits":
+      return { items: [] };
     case "insights/latest":
       return data.insight;
     case "insights":

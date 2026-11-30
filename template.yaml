@@ -327,6 +327,30 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /income/{incomeId}
             Method: DELETE
+        ListTermDeposits:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/term-deposits
+            Method: GET
+        CreateTermDeposit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/term-deposits
+            Method: POST
+        UpdateTermDeposit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /term-deposits/{depositId}
+            Method: PATCH
+        DeleteTermDeposit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /term-deposits/{depositId}
+            Method: DELETE
         MarketPrices:
           Type: HttpApi
           Properties:

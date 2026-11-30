@@ -4,6 +4,7 @@ import { checkActiveAlerts } from "../core/alerts";
 import { createWebPushSender } from "./web-push";
 import { supabaseServiceAlertCheckStore } from "./alert-store";
 import { checkUpcomingLockups } from "../core/lockups";
+import { settleMaturedDeposits } from "../core/term-deposits";
 
 export async function handler() {
   const store = supabaseServiceAlertCheckStore();
@@ -21,7 +22,15 @@ export async function handler() {
   const onPushError = (error: unknown) => console.error("Error enviando Web Push", error);
   const summary = await checkActiveAlerts(store, sender, onPushError);
   const lockups = await checkUpcomingLockups(store, sender, onPushError);
+  // Plazos fijos vencidos (issue #171): el interés pasa a Cobros y se avisa.
+  // Un fallo acá no frena el resto del chequeo.
+  let termDeposits = null;
+  try {
+    termDeposits = await settleMaturedDeposits(store, sender, onPushError);
+  } catch (error) {
+    console.error("Error liquidando plazos fijos", error);
+  }
 
-  console.info(JSON.stringify({ msg: "check_alerts", ...summary, lockups }));
-  return { ...summary, lockups };
+  console.info(JSON.stringify({ msg: "check_alerts", ...summary, lockups, termDeposits }));
+  return { ...summary, lockups, termDeposits };
 }
