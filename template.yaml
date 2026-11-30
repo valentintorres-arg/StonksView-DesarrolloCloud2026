@@ -341,6 +341,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/insights/latest
             Method: GET
+        ListInsights:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/insights
+            Method: GET
     Metadata:
       BuildMethod: esbuild
       BuildProperties:

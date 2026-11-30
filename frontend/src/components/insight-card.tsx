@@ -16,6 +16,7 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
   const [latest, setLatest, reload] = useLoad<Insight | null>(() => api.latestInsight(portfolioId), [portfolioId]);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   async function generate() {
     setPending(true);
@@ -67,8 +68,75 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
         )}
       </div>
 
-      <p className="mt-4 text-xs text-neutral-500">Generado por IA a partir de tus datos. No es un consejo de inversión.</p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-neutral-500">Generado por IA a partir de tus datos. No es un consejo de inversión.</p>
+        {latest.state === "ready" && latest.data && (
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            aria-expanded={showHistory}
+            aria-controls="insight-history"
+            className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            {showHistory ? "Ocultar anteriores" : "Ver anteriores"}
+          </button>
+        )}
+      </div>
+      {showHistory && latest.state === "ready" && (
+        // La key fuerza a recargar el historial cuando se genera uno nuevo.
+        <InsightHistory key={latest.data?.id ?? "none"} portfolioId={portfolioId} />
+      )}
     </section>
+  );
+}
+
+// Historial de insights (tarea 5.9, issue #90): los guardados en
+// ai_insights, del más nuevo al más viejo. Cada uno se abre para leerlo.
+function InsightHistory({ portfolioId }: { portfolioId: string }) {
+  const [history, , reload] = useLoad(() => api.listInsights(portfolioId), [portfolioId]);
+  const [open, setOpen] = useState<string | null>(null);
+
+  return (
+    <div id="insight-history" className="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Insights anteriores</h3>
+      {history.state === "loading" && <p className="mt-2 text-sm text-neutral-500">Cargando…</p>}
+      {history.state === "error" && (
+        <p className="mt-2 text-sm text-neutral-500">
+          No se pudo cargar el historial.{" "}
+          <button type="button" onClick={reload} className="font-semibold underline">
+            Reintentar
+          </button>
+        </p>
+      )}
+      {history.state === "ready" && (
+        <ul className="mt-2 divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+          {history.data.map((insight, i) => {
+            const key = insight.id ?? `${insight.createdAt}-${i}`;
+            const expanded = open === key;
+            const ok = insight.state === "ok" && insight.text;
+            return (
+              <li key={key}>
+                <button
+                  type="button"
+                  onClick={() => setOpen(expanded ? null : key)}
+                  aria-expanded={expanded}
+                  className="flex w-full items-start gap-3 py-2 text-left hover:bg-neutral-50 dark:hover:bg-neutral-900"
+                >
+                  <span aria-hidden className="mt-0.5 w-3 shrink-0 text-neutral-500">
+                    {expanded ? "▾" : "▸"}
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums text-neutral-500">{dateTime(insight.createdAt)}</span>
+                  <span className={`min-w-0 flex-1 ${expanded ? "" : "truncate"} ${ok ? "" : "text-neutral-500"}`}>
+                    {ok ? insight.text : "No disponible (la IA no respondió)"}
+                  </span>
+                  {i === 0 && <span className="shrink-0 text-xs text-neutral-500">Último</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

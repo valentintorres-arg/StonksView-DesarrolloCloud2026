@@ -6,7 +6,9 @@ import {
   DAILY_INSIGHT_LIMIT,
   generateInsight,
   type InsightStore,
+  HISTORY_LIMIT,
   latestInsight,
+  listInsights,
   numbersNotInContext,
   startOfArgentinaDay,
 } from "./insights";
@@ -61,6 +63,7 @@ function deps(overrides: { holdings?: HoldingRow[]; used?: number; llm?: (() => 
       error: null,
     })),
     latest: vi.fn(async () => ({ data: null, error: null })),
+    list: vi.fn(async () => ({ data: [], error: null })),
   };
   const llm = overrides.llm === undefined ? vi.fn(async () => "El 62,5 % de tu patrimonio está en Binance.") : overrides.llm;
   return { portfolios, prices, insights, llm, now: () => NOW, onError: vi.fn() };
@@ -193,5 +196,35 @@ describe("startOfArgentinaDay", () => {
   it("usa UTC−3", () => {
     expect(startOfArgentinaDay(new Date("2026-11-26T02:59:00Z")).toISOString()).toBe("2026-11-25T03:00:00.000Z");
     expect(startOfArgentinaDay(new Date("2026-11-26T03:00:00Z")).toISOString()).toBe("2026-11-26T03:00:00.000Z");
+  });
+});
+
+describe("listInsights", () => {
+  it("devuelve el historial y oculta el texto de los que no salieron bien", async () => {
+    const d = deps();
+    d.insights.list = vi.fn(async () => ({
+      data: [
+        { id: "i2", portfolio_id: P, respuesta_texto: "Texto nuevo", estado: "ok" as const, created_at: "2026-11-27T12:00:00Z" },
+        { id: "i1", portfolio_id: P, respuesta_texto: "No debería verse", estado: "no_disponible" as const, created_at: T },
+      ],
+      error: null,
+    }));
+    const outcome = await listInsights(P, d.portfolios, d.insights, d.onError);
+
+    expect(d.insights.list).toHaveBeenCalledWith(P, HISTORY_LIMIT);
+    expect(outcome).toEqual({
+      status: 200,
+      body: [
+        { id: "i2", portfolioId: P, state: "ok", text: "Texto nuevo", createdAt: "2026-11-27T12:00:00Z" },
+        { id: "i1", portfolioId: P, state: "no_disponible", text: null, createdAt: T },
+      ],
+    });
+  });
+
+  it("valida el id y que el portfolio exista", async () => {
+    const d = deps();
+    expect((await listInsights("x", d.portfolios, d.insights, d.onError)).status).toBe(400);
+    d.portfolios.getPortfolio = vi.fn(async () => ({ data: null, error: null }));
+    expect((await listInsights(P, d.portfolios, d.insights, d.onError)).status).toBe(404);
   });
 });

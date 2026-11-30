@@ -34,5 +34,16 @@ export function supabaseInsightStore(client: SupabaseClient): InsightStore {
       if (error) return { data: null, error: { code: error.code, message: error.message, status } };
       return { data: (data as InsightRow | null) ?? null, error: null };
     },
+
+    async list(portfolioId, limit) {
+      const { data, error, status } = await client
+        .from("ai_insights")
+        .select(COLUMNS)
+        .eq("portfolio_id", portfolioId)
+        .order("created_at", { ascending: false })
+        .limit(limit);
+      if (error) return { data: null, error: { code: error.code, message: error.message, status } };
+      return { data: (data as InsightRow[] | null) ?? [], error: null };
+    },
   };
 }

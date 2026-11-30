@@ -70,6 +70,7 @@ function backend() {
       return { data: stored, error: null };
     }),
     latest: vi.fn(async () => ({ data: null, error: null })),
+    list: vi.fn(async () => ({ data: [], error: null })),
   };
   return { stores: { portfolios, prices, insights }, saved };
 }
