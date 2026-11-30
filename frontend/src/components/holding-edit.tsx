@@ -21,14 +21,13 @@ import {
   type HoldingEditValues,
 } from "@/lib/holding-form";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 export function EditHoldingScreen() {
   const id = useSearchParams().get("id");
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a tenencias
-      </Link>
+      <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Editar tenencia</h1>
       {id ? (
         <PortfolioGate>{(portfolio) => <LoadHolding key={portfolio.id} portfolio={portfolio} id={id} />}</PortfolioGate>

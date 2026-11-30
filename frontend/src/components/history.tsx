@@ -14,15 +14,14 @@ import { api, type Operation, type Portfolio } from "@/lib/api";
 import { assetClassLabel, day, money, quantity, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { gainsByYear, gainsCsv } from "@/lib/realized-gains";
 import { useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 const KIND_LABEL: Record<Operation["kind"], string> = { purchase: "Compra", transfer: "Transferencia", sale: "Venta" };
 
 export function HistoryScreen() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a tenencias
-      </Link>
+      <BackLink href="/tenencias/" label="Tenencias" />
       <h1 className="mt-3 text-2xl font-bold">Historial de operaciones</h1>
       <p className="mt-1 text-sm text-neutral-500">Compras, transferencias entre sedes y ventas. Elegí una fila para ver el detalle.</p>
       <PortfolioGate>{(portfolio) => <PortfolioHistory key={portfolio.id} portfolio={portfolio} />}</PortfolioGate>

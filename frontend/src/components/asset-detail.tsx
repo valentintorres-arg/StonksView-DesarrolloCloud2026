@@ -11,6 +11,7 @@ import { ErrorBox, InlineLoading, Skeleton } from "@/components/feedback";
 import { api, type PriceHistory } from "@/lib/api";
 import { assetClassLabel, dateTime, money, percent } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 const RANGES = [
   { days: 7, label: "7 días" },
@@ -38,9 +39,7 @@ export function AssetDetailScreen() {
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/mercado/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver a mercado
-      </Link>
+      <BackLink href="/mercado/" label="Mercado" />
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{symbol}</h1>

@@ -5,12 +5,12 @@
 // operaciones, ventas, fotos, alertas e insights): por eso se pide escribir
 // su nombre antes de confirmar.
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ErrorBox, Status } from "@/components/feedback";
 import { api, type Portfolio } from "@/lib/api";
 import { CURRENCY_OPTIONS, day } from "@/lib/format";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { BackLink } from "@/components/back-link";
 
 const INPUT = "rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700";
 const BUTTON =
@@ -22,9 +22,7 @@ export function PortfoliosManager() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:py-10">
-      <Link href="/" className="text-sm text-neutral-500 hover:underline">
-        ← Volver al dashboard
-      </Link>
+      <BackLink href="/" label="Dashboard" />
       <h1 className="mt-3 text-2xl font-bold">Portfolios</h1>
       <p className="mt-1 text-sm text-neutral-500">Creá, renombrá o borrá tus portfolios.</p>
 

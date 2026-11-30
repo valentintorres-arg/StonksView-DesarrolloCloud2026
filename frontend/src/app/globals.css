@@ -452,3 +452,16 @@ main section:nth-of-type(n + 4) {
     transform: translateX(250%);
   }
 }
+
+/* Hoja "Más" del celular: sube desde abajo. */
+@keyframes sv-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.sv-sheet {
+  animation: sv-sheet-up 0.3s var(--ease-out) both;
+}
