@@ -12,6 +12,7 @@ const PAGES = [
   { name: "historial", path: "/historial/", demo: true },
   { name: "mercado", path: "/mercado/", demo: true },
   { name: "alertas", path: "/alertas/", demo: true },
+  { name: "cobros", path: "/cobros/", demo: true },
   { name: "activo", path: "/activo/?simbolo=BTC&clase=crypto", demo: true },
   { name: "simulacion", path: "/simulacion/", demo: true },
   { name: "cuenta", path: "/cuenta/", demo: true },

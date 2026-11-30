@@ -71,6 +71,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
   const currency = portfolio.baseCurrency;
   if (metrics.valuedLots === 0 && metrics.unpricedHoldings.length === 0) return <EmptyPortfolio name={portfolio.name} />;
   const gain = metrics.unrealizedGain;
+  const { income, totalReturn } = dashboard.data;
   const gainSign = Number(gain.value) > 0 ? "▲" : Number(gain.value) < 0 ? "▼" : "";
   const concentrated = [
     ...metrics.concentration.sourcesOverThreshold.map((s) => `la sede ${s.sourceName} (${percent(s.sharePercent)})`),
@@ -97,6 +98,10 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
             Simular
           </Link>{" "}
           ·{" "}
+          <Link href="/cobros/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Cobros
+          </Link>{" "}
+          ·{" "}
           <Link href="/portfolios/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Portfolios
           </Link>{" "}
@@ -107,7 +112,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         </p>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className={`mt-6 grid gap-4 ${totalReturn ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <StatTile
           label="Patrimonio total"
           value={money(metrics.totalValue, currency)}
@@ -122,6 +127,14 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
           value={`${gainSign} ${signedMoney(gain.value, currency)}`.trim()}
           detail={`${percent(gain.percent, true)} sobre un costo de ${money(gain.costBasis, currency)}`}
         />
+        {totalReturn && income && (
+          <StatTile
+            href="/cobros/"
+            label="Rendimiento total"
+            value={signedMoney(totalReturn.value, currency)}
+            detail={`${percent(totalReturn.percent, true)} · incluye ${money(income.total, currency)} de dividendos y cobros`}
+          />
+        )}
       </div>
 
       <GettingStarted portfolioId={portfolio.id} hasHoldings={metrics.positions.length > 0} />
@@ -207,14 +220,25 @@ function EmptyPortfolio({ name }: { name: string }) {
   );
 }
 
-function StatTile({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+function StatTile({ label, value, detail, href }: { label: string; value: string; detail: string; href?: string }) {
+  const body = (
+    <>
       <p className="text-sm text-neutral-500">{label}</p>
       <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-neutral-500">{detail}</p>
-    </div>
+    </>
   );
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className="block rounded-lg border border-neutral-200 p-5 hover:border-emerald-600 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
+      >
+        {body}
+      </Link>
+    );
+  }
+  return <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">{body}</div>;
 }
 function Notice({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (

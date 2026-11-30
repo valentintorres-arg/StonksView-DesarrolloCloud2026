@@ -321,6 +321,24 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /portfolios/{portfolioId}/operations
             Method: GET
+        ListIncome:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/income
+            Method: GET
+        CreateIncome:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /portfolios/{portfolioId}/income
+            Method: POST
+        DeleteIncome:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /income/{incomeId}
+            Method: DELETE
         MarketPrices:
           Type: HttpApi
           Properties:

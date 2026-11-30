@@ -60,6 +60,8 @@ export function demoResponse(path: string): unknown {
       return data.snapshots;
     case "alerts":
       return data.alerts;
+    case "income":
+      return data.income;
     case "insights/latest":
       return data.insight;
     case "insights":

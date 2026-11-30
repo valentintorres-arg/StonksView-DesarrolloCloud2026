@@ -144,6 +144,40 @@ export interface Dashboard {
   fx: { rate: string; source: string; fetchedAt: string } | null;
   // Patrimonio total en la otra moneda del par ARS/USD.
   alternate: { currency: string; totalValue: string } | null;
+  // Dividendos, staking e intereses cobrados (tarea 5.14).
+  income?: IncomeSummary | null;
+  // Ganancia no realizada + cobros.
+  totalReturn?: { value: string; percent: string | null } | null;
+}
+
+export type IncomeKind = "dividend" | "staking" | "interest";
+
+// Cobro: dividendo, staking o interés, en la moneda base del portfolio.
+export interface Income {
+  id: string;
+  portfolioId: string;
+  symbol: string;
+  assetClass: string;
+  kind: IncomeKind;
+  amount: string;
+  receivedAt: string;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface IncomeSummary {
+  total: string;
+  count: number;
+  byKind: Array<{ kind: IncomeKind; total: string }>;
+}
+
+export interface NewIncome {
+  symbol: string;
+  assetClass: string;
+  kind: IncomeKind;
+  amount: string;
+  receivedAt: string;
+  notes?: string | null;
 }
 
 // Transferencia interna entre sedes propias (POST /transfers, tarea 1.8).
@@ -428,6 +462,14 @@ export const api = {
       `/portfolios/${encodeURIComponent(portfolioId)}/chat`,
       { method: "POST", body: JSON.stringify({ question, history, llm: llmOverride() }) },
     ),
+  listIncome: (portfolioId: string) =>
+    request<{ items: Income[]; summary: IncomeSummary }>(`/portfolios/${encodeURIComponent(portfolioId)}/income`),
+  createIncome: (portfolioId: string, income: NewIncome) =>
+    request<Income>(`/portfolios/${encodeURIComponent(portfolioId)}/income`, {
+      method: "POST",
+      body: JSON.stringify(income),
+    }),
+  deleteIncome: (incomeId: string) => request<void>(`/income/${encodeURIComponent(incomeId)}`, { method: "DELETE" }),
   listInsights: (portfolioId: string) => request<Insight[]>(`/portfolios/${encodeURIComponent(portfolioId)}/insights`),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),

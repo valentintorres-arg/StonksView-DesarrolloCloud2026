@@ -68,6 +68,37 @@ describe("getDashboard", () => {
     expect(outcome.body.portfolio).toEqual({ id: P, name: "Principal", baseCurrency: "USD" });
   });
 
+  it("suma los cobros al rendimiento total (tarea 5.14)", async () => {
+    const { portfolios, priceStore } = stores([lot("a", "BTC", "1", "40000")], [price("BTC", "50000", "2026-11-23T10:00:00Z")]);
+    const income = {
+      listIncome: vi.fn(async () => ({
+        data: [
+          { id: "i", portfolio_id: P, symbol: "BTC", asset_class: "crypto", kind: "staking" as const, amount: "400", received_at: "2026-11-01", notes: null, created_at: T },
+        ],
+        error: null,
+      })),
+      createIncome: vi.fn(),
+      deleteIncome: vi.fn(),
+    };
+
+    const outcome = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop, undefined, income);
+
+    expect(outcome).toMatchObject({
+      status: 200,
+      body: {
+        income: { total: "400", count: 1 },
+        totalReturn: { value: "10400", percent: "26.00" },
+      },
+    });
+    // Sin store de cobros no se informa rendimiento total.
+    const plain = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop);
+    expect(plain).toMatchObject({ status: 200, body: { income: null, totalReturn: null } });
+    // Si fallan los cobros, el dashboard responde igual.
+    income.listIncome.mockResolvedValueOnce({ data: null, error: { message: "relation does not exist" } } as never);
+    const broken = await getDashboard({ portfolioId: P }, portfolios, priceStore, noop, undefined, income);
+    expect(broken).toMatchObject({ status: 200, body: { income: null, totalReturn: null } });
+  });
+
   it("no usa precios en otra moneda: esos lotes quedan sin precio", async () => {
     const { portfolios, priceStore } = stores(
       [lot("a", "BTC", "1", "40000"), lot("b", "GGAL", "10", "5")],
