@@ -25,24 +25,26 @@ import {
   type SortKey,
 } from "@/lib/holdings-table";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { PlusIcon } from "@/components/icons";
 
 export function HoldingsScreen() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Tenencias</h1>
-        <div className="flex gap-2">
-          <Link
-            href="/historial/"
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
-          >
-            Historial
-          </Link>
+        <div className="flex flex-wrap gap-2">
           <Link
             href="/tenencias/importar/"
-            className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+            className="rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
             Importar CSV
+          </Link>
+          <Link
+            href="/tenencias/nueva/"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800"
+          >
+            <PlusIcon width={15} height={15} />
+            Nueva tenencia
           </Link>
         </div>
       </div>

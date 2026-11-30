@@ -16,6 +16,9 @@ const PAGES = [
   { name: "activo", path: "/activo/?simbolo=BTC&clase=crypto", demo: true },
   { name: "simulacion", path: "/simulacion/", demo: true },
   { name: "cuenta", path: "/cuenta/", demo: true },
+  { name: "sedes", path: "/sedes/", demo: true },
+  { name: "sede", path: "/sedes/?sede=Binance", demo: true },
+  { name: "objetivo", path: "/objetivo/", demo: true },
 ];
 
 async function enterDemo(page: Page) {

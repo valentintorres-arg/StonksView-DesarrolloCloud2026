@@ -1,7 +1,8 @@
 "use client";
 
-// Barra superior de las pantallas privadas: marca, navegación, alta de
-// tenencia (siempre visible, según la spec), tema, email y cierre de sesión.
+// Barra superior de las pantallas privadas: marca, navegación, tema, email y
+// cierre de sesión. El alta de tenencia no va acá: es un acceso directo del
+// dashboard y un botón de la pantalla de Tenencias.
 // En el celular la navegación pasa a una barra fija abajo, con íconos.
 //
 // Todas las secciones son accesibles desde acá: las principales van a la
@@ -15,6 +16,7 @@ import {
   AccountIcon,
   AlertIcon,
   ChevronDownIcon,
+  GoalIcon,
   DashboardIcon,
   HistoryIcon,
   HoldingsIcon,
@@ -24,10 +26,10 @@ import {
   MarketIcon,
   MoonIcon,
   MoreIcon,
-  PlusIcon,
   PortfoliosIcon,
   RebalanceIcon,
   SimulationIcon,
+  SourcesIcon,
   SunIcon,
   SystemIcon,
 } from "@/components/icons";
@@ -41,13 +43,15 @@ type Section = { href: string; label: string; icon: ComponentType<SVGProps<SVGSV
 const PRIMARY: Section[] = [
   { href: "/", label: "Dashboard", icon: DashboardIcon },
   { href: "/tenencias/", label: "Tenencias", icon: HoldingsIcon },
+  { href: "/sedes/", label: "Sedes", icon: SourcesIcon },
   { href: "/mercado/", label: "Mercado", icon: MarketIcon },
   { href: "/alertas/", label: "Alertas", icon: AlertIcon },
-  { href: "/historial/", label: "Historial", icon: HistoryIcon },
 ];
 
 // En el menú "Más".
 const MORE: Section[] = [
+  { href: "/historial/", label: "Historial", icon: HistoryIcon },
+  { href: "/objetivo/", label: "Objetivo de ahorro", icon: GoalIcon },
   { href: "/cobros/", label: "Cobros", icon: IncomeIcon },
   { href: "/rebalanceo/", label: "Rebalanceo", icon: RebalanceIcon },
   { href: "/simulacion/", label: "Simulación", icon: SimulationIcon },
@@ -128,14 +132,6 @@ export function AppHeader() {
             <button type="button" onClick={() => void signOut()} aria-label="Cerrar sesión" title="Cerrar sesión" className={ICON_BUTTON}>
               <LogoutIcon width={17} height={17} />
             </button>
-            <Link
-              href="/tenencias/nueva/"
-              aria-label="Nueva tenencia"
-              className="ml-2 inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-700 px-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 sm:px-4"
-            >
-              <PlusIcon width={15} height={15} />
-              <span className="hidden sm:inline">Nueva tenencia</span>
-            </Link>
           </div>
         </div>
       </header>
