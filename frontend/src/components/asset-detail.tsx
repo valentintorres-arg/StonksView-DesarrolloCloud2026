@@ -63,6 +63,7 @@ export function AssetDetailScreen() {
         </div>
       </div>
       <HistoryPanel key={`${symbol}:${assetClass}:${days}`} symbol={symbol} assetClass={assetClass} days={days} />
+      <NewsPanel key={`${symbol}:${assetClass}`} symbol={symbol} assetClass={assetClass} />
       <Link
         href={`/tenencias/?activo=${encodeURIComponent(`${assetClass}-${symbol}`)}`}
         className="mt-6 inline-block text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
@@ -180,6 +181,47 @@ function PriceChart({ data, currency }: { data: PriceHistory; currency: string }
         Precios en {currency}. Actualizado {data.fetchedAt ? dateTime(data.fetchedAt) : "—"}
         {data.stale ? " (no se pudo refrescar: puede estar desactualizado)" : ""}.
       </p>
+    </section>
+  );
+}
+
+// Noticias del activo (tarea 5.30, issue #111): de Yahoo Finance, con link a
+// la nota original.
+function NewsPanel({ symbol, assetClass }: { symbol: string; assetClass: string }) {
+  const [news, , reload] = useLoad(() => api.news(symbol, assetClass), [symbol, assetClass]);
+  return (
+    <section aria-labelledby="news-title" className="mt-6 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+      <h2 id="news-title" className="text-sm font-semibold">
+        Noticias sobre {symbol}
+      </h2>
+      {news.state === "loading" && <p className="mt-3 text-sm text-neutral-500">Cargando noticias…</p>}
+      {news.state === "error" && (
+        <p className="mt-3 text-sm text-neutral-500">
+          No se pudieron cargar las noticias.{" "}
+          <button type="button" onClick={reload} className="font-semibold underline">
+            Reintentar
+          </button>
+        </p>
+      )}
+      {news.state === "ready" && news.data.items.length === 0 && (
+        <p className="mt-3 text-sm text-neutral-500">No hay noticias recientes para este activo.</p>
+      )}
+      {news.state === "ready" && news.data.items.length > 0 && (
+        <ul className="mt-3 divide-y divide-neutral-200 dark:divide-neutral-800">
+          {news.data.items.map((n) => (
+            <li key={n.url}>
+              <a href={n.url} target="_blank" rel="noopener noreferrer" className="block py-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-900">
+                <span className="block text-sm font-medium">{n.title}</span>
+                <span className="mt-0.5 block text-xs text-neutral-500">
+                  {n.publisher}
+                  {n.publishedAt ? ` · ${dateTime(n.publishedAt)}` : ""} ↗
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-3 text-xs text-neutral-500">Fuente: Yahoo Finance. Las notas se abren en el sitio original.</p>
     </section>
   );
 }

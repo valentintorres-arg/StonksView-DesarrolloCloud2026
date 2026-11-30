@@ -46,6 +46,7 @@ export function demoResponse(path: string): unknown {
   const params = new URLSearchParams(query);
   if (route === "/portfolios") return data.portfolios;
   if (route === "/market/history") return demoHistory(params.get("symbol") ?? "BTC", params.get("assetClass") ?? "crypto", Number(params.get("days") ?? 30));
+  if (route === "/market/news") return { symbol: params.get("symbol") ?? "", assetClass: params.get("assetClass") ?? "", items: [] };
   if (route === "/market") return data.market;
   const match = /^\/portfolios\/[^/]+\/(.+)$/.exec(route);
   switch (match?.[1]) {

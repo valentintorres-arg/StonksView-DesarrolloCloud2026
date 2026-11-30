@@ -20,6 +20,7 @@ import {
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
 import { deleteAccount, type AccountDeps } from "../core/account";
+import { getNews, type NewsItem } from "../core/news";
 import { listOperations, type OperationsStore } from "../core/operations";
 import { getPriceHistory, type HistoryCache, type HistoryProvider, type HistoryWriter } from "../core/price-history";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
@@ -34,6 +35,7 @@ import {
   supabaseSnapshotStore,
 } from "./portfolio-store";
 import { coinGeckoHistoryProvider, yahooHistoryProvider } from "./history-providers";
+import { yahooNewsProvider } from "./news-provider";
 import { supabaseService } from "./supabase";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
@@ -77,6 +79,7 @@ export const ROUTES = [
   "DELETE /holdings/{holdingId}",
   "GET /market",
   "GET /market/history",
+  "GET /market/news",
   "DELETE /me",
   "GET /portfolios/{portfolioId}/snapshots",
   "POST /portfolios/{portfolioId}/snapshots",
@@ -120,6 +123,8 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
     case "DELETE /me":
       if (!stores.account) return Promise.resolve({ status: 500, body: { error: "internal_error", message: "El borrado de cuentas no está disponible" } });
       return deleteAccount(body, { ...stores.account, portfolios: store, onError });
+    case "GET /market/news":
+      return getNews({ symbol: query.symbol, assetClass: query.assetClass }, { provider: newsProvider, cache: newsCache, onError });
     case "GET /market/history":
       if (!stores.history) return Promise.resolve({ status: 500, body: { error: "internal_error", message: "El historial de precios no está disponible" } });
       return getPriceHistory(
@@ -166,6 +171,9 @@ const priceDeps = defaultPriceRefreshDeps();
 const serviceClient = supabaseService();
 const historyWriter = serviceClient ? supabaseHistoryWriter(serviceClient) : null;
 const historyProviders = [coinGeckoHistoryProvider(), yahooHistoryProvider()];
+// Noticias (tarea 5.30): cache en memoria del contenedor, compartido entre pedidos.
+const newsProvider = yahooNewsProvider();
+const newsCache = new Map<string, { at: number; items: NewsItem[] }>();
 
 export const handler = withRequestLog(
   createHandler((token) => {

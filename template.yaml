@@ -333,6 +333,12 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /me
             Method: DELETE
+        MarketNews:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /market/news
+            Method: GET
         MarketHistory:
           Type: HttpApi
           Properties:
