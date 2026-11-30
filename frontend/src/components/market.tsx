@@ -358,7 +358,7 @@ export function MarketScreen() {
       )}
 
       {hasStale && (
-        <p className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+        <p className="mt-4 rounded-md border border-neutral-200 px-3 py-2 text-xs dark:border-neutral-800">
           Algunos precios tienen más de 5 minutos: no se pudo obtener uno más nuevo y se muestra el último guardado.
         </p>
       )}

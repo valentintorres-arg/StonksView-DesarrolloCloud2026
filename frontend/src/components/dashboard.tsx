@@ -9,6 +9,7 @@ import { useState, type FormEvent } from "react";
 import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api";
 import { assetClassLabel, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
+import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { errorMessage, useLoad } from "@/lib/use-load";
@@ -121,29 +122,32 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
 
       <InsightCard portfolioId={portfolio.id} />
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
-        <ShareBars
-          title="Por sede"
-          rows={metrics.bySource.map((s) => ({
-            key: s.sourceName,
-            label: s.sourceName,
-            hint: sourceTypeLabel(s.sourceType),
-            value: s.value,
-            share: s.sharePercent,
-          }))}
-          currency={currency}
-        />
-        <ShareBars
+      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+        <CompositionDonut
           title="Por clase de activo"
-          rows={metrics.byAssetClass.map((a) => ({
+          slices={metrics.byAssetClass.map((a) => ({
             key: a.assetClass,
             label: assetClassLabel(a.assetClass),
             hint: `${a.lots} ${a.lots === 1 ? "lote" : "lotes"}`,
             value: a.value,
             share: a.sharePercent,
+            href: `/tenencias/?clase=${encodeURIComponent(a.assetClass)}`,
           }))}
           currency={currency}
         />
+        <CompositionDonut
+          title="Por sede"
+          slices={metrics.bySource.map((s) => ({
+            key: s.sourceName,
+            label: s.sourceName,
+            hint: sourceTypeLabel(s.sourceType),
+            value: s.value,
+            share: s.sharePercent,
+            href: `/tenencias/?sede=${encodeURIComponent(s.sourceName)}`,
+          }))}
+          currency={currency}
+        />
+        <TopMovers currency={currency} />
       </div>
       <CounterpartyRiskSection
         bySourceType={metrics.bySourceType}
@@ -184,50 +188,6 @@ function StatTile({ label, value, detail }: { label: string; value: string; deta
     </div>
   );
 }
-
-interface ShareRow {
-  key: string;
-  label: string;
-  hint: string;
-  value: string;
-  share: string | null;
-}
-
-// Barras horizontales de una sola serie: el largo es la participación sobre
-// el patrimonio. Cada barra lleva su nombre y su valor al lado, así que no
-// hace falta leyenda ni colores por categoría.
-function ShareBars({ title, rows, currency }: { title: string; rows: ShareRow[]; currency: string }) {
-  return (
-    <figure>
-      <figcaption className="text-sm font-semibold">{title}</figcaption>
-      {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-neutral-500">Todavía no hay tenencias valuadas.</p>
-      ) : (
-        <ul className="mt-3 space-y-3">
-          {rows.map((row) => (
-            <li key={row.key} title={`${row.label}: ${money(row.value, currency)} (${percent(row.share)})`}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span>
-                  {row.label} <span className="text-xs text-neutral-500">{row.hint}</span>
-                </span>
-                <span className="tabular-nums">
-                  {money(row.value, currency)} <span className="text-neutral-500">· {percent(row.share)}</span>
-                </span>
-              </div>
-              <div className="mt-1.5 h-2 rounded-full bg-neutral-100 dark:bg-neutral-800" aria-hidden>
-                <div
-                  className="h-2 rounded-full bg-emerald-600 dark:bg-emerald-500"
-                  style={{ width: `${Math.min(100, Math.max(0, Number(row.share ?? 0)))}%` }}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </figure>
-  );
-}
-
 function Notice({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (
     <div role="note" className="mt-4 flex gap-3 rounded-md border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-800">
@@ -337,7 +297,7 @@ function CounterpartyRiskSection({
                   <div className="mt-1.5 h-2 rounded-full bg-neutral-100 dark:bg-neutral-800" aria-hidden>
                     <div
                       className={`h-2 rounded-full ${
-                        isSelf ? "bg-emerald-600 dark:bg-emerald-500" : "bg-amber-500 dark:bg-amber-400"
+                        isSelf ? "bg-emerald-600 dark:bg-emerald-500" : "bg-[#3f6f9f] dark:bg-[#5b8bbb]"
                       }`}
                       style={{ width: `${Math.min(100, Math.max(0, Number(row.sharePercent ?? 0)))}%` }}
                     />
@@ -350,11 +310,13 @@ function CounterpartyRiskSection({
           {sourcesOverThreshold.length > 0 && (
             <div
               role="note"
-              className="mt-4 flex gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
+              className="mt-4 flex gap-3 rounded-md border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-800"
             >
-              <span aria-hidden>⚠</span>
-              <p>
-                <strong className="font-semibold">Alta concentración en una sede.</strong>{" "}
+              <span aria-hidden className="text-neutral-500">
+                ⚠
+              </span>
+              <p className="text-neutral-500">
+                <strong className="font-semibold text-foreground">Alta concentración en una sede.</strong>{" "}
                 {sourcesOverThreshold
                   .map(
                     (s) =>

@@ -404,6 +404,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 29/11/2026 — Composición en donut y activos que más se movieron (tarea 5.4, issue #85)
+- **Problema abordado:** La composición por clase y por sede se veía solo como barras y no había un resumen de qué tenencias se movieron más en el día. Además, los bloques del dashboard no llevaban a ningún lado.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #85 con la regla de que todo lo que agrupa información sea clickeable.
+- **Código / Arquitectura generada:** `components/composition.tsx` con `CompositionDonut` (SVG con `stroke-dasharray`, paleta categórica apagada, hasta seis porciones y el resto en "Otros") y `TopMovers` (las cinco tenencias con mayor variación de 24 h según `GET /market`). Reemplazan a las barras por sede y por clase. Cada porción, fila de leyenda y activo abre `/tenencias` filtrada: `holdings.tsx` ahora lee `?sede=`, `?clase=` y `?activo=` de la URL. Los avisos ámbar de dashboard, rebalanceo, mercado e insight pasan al estilo neutro de los demás avisos, y la barra de custodia de terceros deja el amarillo por el azul de la paleta.
+- **Validación y Corrección Humana:** En la revisión en el navegador el integrante marcó que la leyenda desbordaba la tarjeta en tres columnas y que el aviso amarillo desentonaba: la leyenda pasó a dos líneas (nombre/tipo y monto/porcentaje) con container query para poner el donut arriba cuando la tarjeta es angosta, y los avisos quedaron neutros. El bloque de variaciones salía vacío por dos precios de prueba (`prueba-local`) que quedaron en `price_cache` sin variación de 24 h; con precios reales se completa. El React Compiler rechazó acumular el desplazamiento de cada porción durante el render, así que se precalculan los inicios. Se verificaron `pnpm typecheck`, `pnpm lint`, el dashboard en el navegador y el clic de una sede que abre Tenencias filtrada.
+
+---
+
 ## 29/11/2026 — Gráfico de evolución del patrimonio con fotos (tarea 5.3, issue #84)
 - **Problema abordado:** La tabla `snapshots` existía desde la migración inicial pero nada la llenaba ni la leía: no había forma de ver cómo cambia el patrimonio en el tiempo.
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #84 reutilizando el cálculo del dashboard.
