@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { ErrorBox, Status } from "@/components/feedback";
+import { IndexComparison } from "@/components/index-comparison";
 import { api, type Snapshot } from "@/lib/api";
 import { assetClassLabel, dateTime, money, quantity, signedMoney } from "@/lib/format";
 import { errorMessage, useLoad } from "@/lib/use-load";
@@ -103,6 +104,11 @@ function Body({
         )}
       </div>
       {selected && <Detail snapshot={selected} currency={currency} />}
+      {snapshots.length > 1 && (
+        <div className="lg:col-span-2">
+          <IndexComparison snapshots={snapshots} />
+        </div>
+      )}
     </div>
   );
 }
