@@ -30,7 +30,7 @@ import { errorMessage, useLoad } from "@/lib/use-load";
 export function SaleScreen() {
   const preselected = useSearchParams().get("id");
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6 lg:py-10">
       <Link href="/tenencias/" className="text-sm text-neutral-500 hover:underline">
         ← Volver a tenencias
       </Link>

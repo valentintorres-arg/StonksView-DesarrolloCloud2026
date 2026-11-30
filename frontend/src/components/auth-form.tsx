@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
+import { Logo } from "@/components/icons";
 
 export const credentialsSchema = z.object({
   email: z.email({ message: "Ingresá un email válido." }),
@@ -49,9 +50,9 @@ export function AuthForm(props: AuthFormProps) {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <p className="text-sm font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">StonksView</p>
-        <h1 className="mt-2 text-2xl font-bold">{props.title}</h1>
+      <div className="w-full max-w-sm rounded-lg border border-neutral-200 p-8 dark:border-neutral-800">
+        <Logo className="text-base" />
+        <h1 className="mt-6 text-2xl font-bold">{props.title}</h1>
         <p className="mt-1 text-sm text-neutral-500">{props.subtitle}</p>
 
         {props.notice}
