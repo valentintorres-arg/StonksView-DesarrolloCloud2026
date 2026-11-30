@@ -92,6 +92,10 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
             Rebalancear
           </Link>{" "}
           ·{" "}
+          <Link href="/simulacion/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Simular
+          </Link>{" "}
+          ·{" "}
           <Link href="/portfolios/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Portfolios
           </Link>{" "}
