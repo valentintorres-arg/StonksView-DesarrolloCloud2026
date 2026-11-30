@@ -15,6 +15,7 @@ function stores() {
     countSince: vi.fn(async () => ({ data: 0, error: null })),
     insert: vi.fn(),
     latest: vi.fn(async () => ({ data: null, error: null })),
+    list: vi.fn(async () => ({ data: [], error: null })),
   };
   return { portfolios, prices: { pricesFor: vi.fn(async () => ({ data: [], error: null })) }, insights };
 }

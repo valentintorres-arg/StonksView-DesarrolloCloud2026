@@ -3,7 +3,7 @@
 // puede tardar hasta 10 s) y es la única que recibe GROQ_API_KEY.
 
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
-import { generateInsight, type InsightStore, latestInsight, type Llm } from "../core/insights";
+import { generateInsight, type InsightStore, latestInsight, listInsights, type Llm } from "../core/insights";
 import type { Outcome } from "../core/rpc";
 import { groqFromEnv } from "./groq";
 import { json } from "./http";
@@ -19,7 +19,11 @@ export interface InsightStores extends Stores {
   insights: InsightStore;
 }
 
-export const ROUTES = ["POST /portfolios/{portfolioId}/insights", "GET /portfolios/{portfolioId}/insights/latest"] as const;
+export const ROUTES = [
+  "POST /portfolios/{portfolioId}/insights",
+  "GET /portfolios/{portfolioId}/insights/latest",
+  "GET /portfolios/{portfolioId}/insights",
+] as const;
 
 export function createHandler(storesFor: (token: string) => InsightStores, llm: Llm | null): APIGatewayProxyHandlerV2 {
   return async (event) => {
@@ -44,6 +48,9 @@ export function createHandler(storesFor: (token: string) => InsightStores, llm: 
         break;
       case "GET /portfolios/{portfolioId}/insights/latest":
         outcome = await latestInsight(portfolioId, stores.portfolios, stores.insights, onError);
+        break;
+      case "GET /portfolios/{portfolioId}/insights":
+        outcome = await listInsights(portfolioId, stores.portfolios, stores.insights, onError);
         break;
       default:
         outcome = { status: 404, body: { error: "not_found", message: "Ruta inexistente" } };

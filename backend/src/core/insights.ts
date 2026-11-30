@@ -48,6 +48,8 @@ export interface InsightStore {
   insert(row: NewInsightRow): Promise<StoreResult<InsightRow>>;
   // null si no hay ninguno (o el portfolio no es del usuario: RLS).
   latest(portfolioId: string): Promise<StoreResult<InsightRow | null>>;
+  // Los últimos `limit`, del más nuevo al más viejo (tarea 5.9).
+  list(portfolioId: string, limit: number): Promise<StoreResult<InsightRow[]>>;
 }
 
 export interface ChatMessage {
@@ -162,20 +164,49 @@ export async function latestInsight(
     const row = await insights.latest(parsed.data);
     if (row.error) return mapRpcError(row.error, MESSAGES, onError);
     if (!row.data) return { status: 200, body: null };
-    return {
-      status: 200,
-      body: {
-        id: row.data.id,
-        portfolioId: row.data.portfolio_id,
-        state: row.data.estado,
-        text: row.data.estado === "ok" ? row.data.respuesta_texto : null,
-        createdAt: row.data.created_at,
-      },
-    };
+    return { status: 200, body: toInsight(row.data) };
   } catch (error) {
     onError(error);
     return internalError("No se pudo leer el insight");
   }
+}
+
+// Historial de insights del portfolio (tarea 5.9, issue #90): los últimos
+// HISTORY_LIMIT, del más nuevo al más viejo.
+export const HISTORY_LIMIT = 50;
+
+export async function listInsights(
+  portfolioId: unknown,
+  store: PortfolioStore,
+  insights: InsightStore,
+  onError: (error: unknown) => void,
+): Promise<Outcome<Insight[]>> {
+  const parsed = portfolioIdSchema.safeParse(portfolioId);
+  if (!parsed.success) return invalidRequest("El portfolio no es válido", parsed.error);
+
+  try {
+    const portfolio = await store.getPortfolio(parsed.data);
+    if (portfolio.error) return mapRpcError(portfolio.error, MESSAGES, onError);
+    if (!portfolio.data) return { status: 404, body: { error: "not_found", message: MESSAGES.notFound } };
+
+    const rows = await insights.list(parsed.data, HISTORY_LIMIT);
+    if (rows.error) return mapRpcError(rows.error, MESSAGES, onError);
+    return { status: 200, body: rows.data.map(toInsight) };
+  } catch (error) {
+    onError(error);
+    return internalError("No se pudo leer el historial de insights");
+  }
+}
+
+// El texto solo se devuelve si el insight salió bien.
+function toInsight(row: InsightRow): Insight {
+  return {
+    id: row.id,
+    portfolioId: row.portfolio_id,
+    state: row.estado,
+    text: row.estado === "ok" ? row.respuesta_texto : null,
+    createdAt: row.created_at,
+  };
 }
 
 // ---------- Contexto y prompt ----------
