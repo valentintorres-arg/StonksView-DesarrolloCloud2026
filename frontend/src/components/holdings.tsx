@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, useState } from "react";
+import { assetHref } from "@/components/asset-detail";
 import { ErrorBox, Status } from "@/components/feedback";
 import { PortfolioGate } from "@/components/portfolio-gate";
 import { api, type Holding, type LotValuation, type Portfolio, type Position } from "@/lib/api";
@@ -350,6 +351,12 @@ function PositionsTable({
                         highlighted={highlighted}
                         onChanged={onChanged}
                       />
+                      <Link
+                        href={assetHref(position.symbol, position.assetClass)}
+                        className="mt-2 inline-block text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                      >
+                        Ver gráfico de precio de {position.symbol}
+                      </Link>
                       {hiddenLots > 0 && (
                         <p className="mt-2 text-xs text-neutral-500">
                           {hiddenLots === 1 ? "1 lote más en otra sede" : `${hiddenLots} lotes más en otras sedes`}, fuera

@@ -310,6 +310,17 @@ export interface MarketQuote {
   stale: boolean;
 }
 
+// Historial de precio de un activo (tarea 5.12).
+export interface PriceHistory {
+  symbol: string;
+  assetClass: string;
+  days: 7 | 30 | 365;
+  currency: string | null;
+  points: Array<{ t: string; price: string }>;
+  fetchedAt: string | null;
+  stale: boolean;
+}
+
 export interface MarketResponse {
   items: MarketQuote[];
   updatedAt: string;
@@ -418,6 +429,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ csv }),
     }),
+  priceHistory: (symbol: string, assetClass: string, days: number) =>
+    request<PriceHistory>(
+      `/market/history?${new URLSearchParams({ symbol, assetClass, days: String(days) }).toString()}`,
+    ),
   market: (query?: {
     symbol?: string;
     assetClass?: string;

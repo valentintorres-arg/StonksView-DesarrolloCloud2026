@@ -37,5 +37,6 @@ export const ROUTES: Route[] = [
   { method: "GET", path: "/portfolios/{portfolioId}/snapshots", handler: portfolios },
   { method: "POST", path: "/portfolios/{portfolioId}/snapshots", handler: portfolios },
   { method: "GET", path: "/portfolios/{portfolioId}/operations", handler: portfolios },
+  { method: "GET", path: "/market/history", handler: portfolios },
   { method: "GET", path: "/market", handler: portfolios },
 ];

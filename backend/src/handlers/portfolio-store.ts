@@ -8,6 +8,7 @@ import type { PriceWriter } from "../core/prices";
 import type { CsvImportStore } from "../core/csv-import";
 import type { HoldingRow, NewHolding, PortfolioRow, PortfolioStore, StoreResult } from "../core/portfolios";
 import type { DailySnapshotStore } from "../core/daily-snapshots";
+import type { HistoryCache, HistoryRow, HistoryWriter } from "../core/price-history";
 import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 
@@ -161,6 +162,32 @@ export function supabaseOperationsStore(client: SupabaseClient): OperationsStore
         )
         .eq("portfolio_id", portfolioId);
       return result<SaleRow[]>(response as Response<SaleRow[]>, []);
+    },
+  };
+}
+
+// price_history_cache (tarea 5.12): lectura con el cliente del usuario,
+// escritura con la service_role, igual que price_cache.
+export function supabaseHistoryCache(client: SupabaseClient): HistoryCache {
+  return {
+    async get(symbol, assetClass, days) {
+      const response = await client
+        .from("price_history_cache")
+        .select("symbol, asset_class, days, points, fetched_at")
+        .eq("symbol", symbol)
+        .eq("asset_class", assetClass)
+        .eq("days", days)
+        .maybeSingle();
+      return result<HistoryRow | null>(response as Response<HistoryRow>, null);
+    },
+  };
+}
+
+export function supabaseHistoryWriter(client: SupabaseClient): HistoryWriter {
+  return {
+    async put(row) {
+      const { error } = await client.from("price_history_cache").upsert(row, { onConflict: "symbol,asset_class,days" });
+      if (error) throw new Error(`No se pudo guardar price_history_cache: ${error.message}`);
     },
   };
 }
