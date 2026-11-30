@@ -180,8 +180,11 @@ jobs:
         working-directory: frontend
         run: |
           pnpm install --frozen-lockfile
+          # Fecha del despliegue para la página de estado (issue #101).
+          export NEXT_PUBLIC_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           pnpm build
         env:
+          NEXT_PUBLIC_COMMIT_SHA: ${{ github.sha }}
           NEXT_PUBLIC_API_URL: ${{ steps.api.outputs.url }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}

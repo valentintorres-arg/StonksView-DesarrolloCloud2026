@@ -123,6 +123,11 @@ export function AuthForm(props: AuthFormProps) {
           </Link>
           <p className="mt-0.5 text-xs text-neutral-500">Un portfolio de ejemplo, de solo lectura.</p>
         </div>
+        <p className="mt-4 text-center text-xs">
+          <Link href="/estado/" className="text-neutral-500 hover:underline">
+            Estado del servicio
+          </Link>
+        </p>
       </div>
     </main>
   );
