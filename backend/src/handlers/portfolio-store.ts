@@ -7,6 +7,7 @@ import type { PriceRow, PriceStore } from "../core/dashboard";
 import type { PriceWriter } from "../core/prices";
 import type { CsvImportStore } from "../core/csv-import";
 import type { HoldingRow, NewHolding, PortfolioRow, PortfolioStore, StoreResult } from "../core/portfolios";
+import type { DailySnapshotStore } from "../core/daily-snapshots";
 import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 
@@ -118,6 +119,24 @@ export function supabaseSnapshotStore(client: SupabaseClient): SnapshotStore {
         .eq("portfolio_id", portfolioId)
         .order("created_at", { ascending: true });
       return result<SnapshotRow[]>(response as Response<SnapshotRow[]>, []);
+    },
+  };
+}
+
+// Para la Lambda de fotos diarias (tarea 5.11): el SnapshotStore más el
+// chequeo de si ya se tomó la foto automática del día.
+export function supabaseDailySnapshotStore(client: SupabaseClient): DailySnapshotStore {
+  return {
+    ...supabaseSnapshotStore(client),
+    async hasLabelSince(portfolioId, label, since) {
+      const { count, error, status } = await client
+        .from("snapshots")
+        .select("id", { count: "exact", head: true })
+        .eq("portfolio_id", portfolioId)
+        .eq("label", label)
+        .gte("created_at", since);
+      if (error) return { data: null, error: { code: error.code, message: error.message, status } };
+      return { data: (count ?? 0) > 0, error: null };
     },
   };
 }
