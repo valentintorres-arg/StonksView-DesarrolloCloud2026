@@ -7,6 +7,7 @@ import type { PriceRow, PriceStore } from "../core/dashboard";
 import type { PriceWriter } from "../core/prices";
 import type { CsvImportStore } from "../core/csv-import";
 import type { HoldingRow, NewHolding, PortfolioRow, PortfolioStore, StoreResult } from "../core/portfolios";
+import type { OperationsStore, SaleRow, TransferRow } from "../core/operations";
 import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 
 
@@ -101,6 +102,30 @@ export function supabaseSnapshotStore(client: SupabaseClient): SnapshotStore {
         .eq("portfolio_id", portfolioId)
         .order("created_at", { ascending: true });
       return result<SnapshotRow[]>(response as Response<SnapshotRow[]>, []);
+    },
+  };
+}
+
+// transfers y sales: solo lectura acá; las escriben transfer_holding y
+// sell_holding. RLS deja ver solo las de portfolios propios.
+export function supabaseOperationsStore(client: SupabaseClient): OperationsStore {
+  return {
+    async listTransfers(portfolioId) {
+      const response = await client
+        .from("transfers")
+        .select("id, symbol, quantity::text, from_holding_id, to_holding_id, from_source_name, to_source_name, created_at")
+        .eq("portfolio_id", portfolioId);
+      return result<TransferRow[]>(response as Response<TransferRow[]>, []);
+    },
+
+    async listSales(portfolioId) {
+      const response = await client
+        .from("sales")
+        .select(
+          "id, symbol, quantity::text, sale_price::text, proceeds::text, cost_basis::text, realized_gain::text, method, lots_consumed, sold_at",
+        )
+        .eq("portfolio_id", portfolioId);
+      return result<SaleRow[]>(response as Response<SaleRow[]>, []);
     },
   };
 }
