@@ -7,6 +7,7 @@ import type { PriceRow, PriceStore } from "../core/dashboard";
 import type { PriceWriter } from "../core/prices";
 import type { CsvImportStore } from "../core/csv-import";
 import type { HoldingRow, NewHolding, PortfolioRow, PortfolioStore, StoreResult } from "../core/portfolios";
+import type { SnapshotRow, SnapshotStore } from "../core/snapshots";
 
 
 const PORTFOLIO_COLUMNS = "id, name, base_currency, created_at";
@@ -78,6 +79,28 @@ export function supabasePortfolioStore(client: SupabaseClient): PortfolioStore &
       const response = await client.from("holdings").delete().eq("id", id).select("id");
       const rows = result<{ id: string }[]>(response as Response<{ id: string }[]>, []);
       return rows.error ? rows : { data: rows.data.length > 0, error: null };
+    },
+  };
+}
+
+const SNAPSHOT_COLUMNS =
+  "id, portfolio_id, label, total_value::text, total_cost_basis::text, by_asset_class, holdings, created_at";
+
+// snapshots: RLS deja leer y agregar solo en portfolios propios.
+export function supabaseSnapshotStore(client: SupabaseClient): SnapshotStore {
+  return {
+    async createSnapshot(input) {
+      const response = await client.from("snapshots").insert(input).select(SNAPSHOT_COLUMNS).single();
+      return result<SnapshotRow>(response as Response<SnapshotRow>, null as never);
+    },
+
+    async listSnapshots(portfolioId) {
+      const response = await client
+        .from("snapshots")
+        .select(SNAPSHOT_COLUMNS)
+        .eq("portfolio_id", portfolioId)
+        .order("created_at", { ascending: true });
+      return result<SnapshotRow[]>(response as Response<SnapshotRow[]>, []);
     },
   };
 }
