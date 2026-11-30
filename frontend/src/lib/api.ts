@@ -322,6 +322,14 @@ export interface MarketQuote {
   stale: boolean;
 }
 
+// Noticia de un activo (tarea 5.30).
+export interface NewsItem {
+  title: string;
+  publisher: string;
+  url: string;
+  publishedAt: string | null;
+}
+
 // Historial de precio de un activo (tarea 5.12).
 export interface PriceHistory {
   symbol: string;
@@ -457,6 +465,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ csv }),
     }),
+  news: (symbol: string, assetClass: string) =>
+    request<{ symbol: string; assetClass: string; items: NewsItem[] }>(
+      `/market/news?${new URLSearchParams({ symbol, assetClass }).toString()}`,
+    ),
   priceHistory: (symbol: string, assetClass: string, days: number) =>
     request<PriceHistory>(
       `/market/history?${new URLSearchParams({ symbol, assetClass, days: String(days) }).toString()}`,
