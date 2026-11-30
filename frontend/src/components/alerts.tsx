@@ -137,6 +137,7 @@ function SymbolCombobox({
         required
         autoComplete="off"
         placeholder="Símbolo (ej. BTC)"
+        aria-label="Símbolo"
         value={value}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
@@ -302,6 +303,7 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
             }}
           />
           <select
+            aria-label="Clase de activo"
             value={assetClass}
             onChange={(e) => setAssetClass(e.target.value)}
             className="rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700"
@@ -313,6 +315,7 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
             ))}
           </select>
           <select
+            aria-label="Condición"
             value={condition}
             onChange={(e) => setCondition(e.target.value as "above" | "below")}
             className="rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700"
@@ -325,6 +328,7 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
             inputMode="decimal"
             required
             placeholder="Precio objetivo (USD)"
+            aria-label="Precio objetivo"
             value={targetPrice}
             onChange={(e) => setTargetPrice(e.target.value)}
             className="rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700"

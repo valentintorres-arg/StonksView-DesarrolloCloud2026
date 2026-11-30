@@ -678,7 +678,7 @@ function UpcomingLockups({ holdings }: { holdings: Holding[] }) {
           </h2>
           <p className="mt-0.5 text-xs text-neutral-500">
             Lotes con fecha de liberación programada. Si activaste las notificaciones en{" "}
-            <Link href="/alertas/" className="text-emerald-700 hover:underline dark:text-emerald-400">
+            <Link href="/alertas/" className="text-emerald-700 underline dark:text-emerald-400">
               Alertas
             </Link>
             , recibirás un aviso push 3 días y 1 día antes.

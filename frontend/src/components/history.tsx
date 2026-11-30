@@ -292,24 +292,26 @@ function RealizedGains({
 function Row({ op, currency, expanded, onToggle }: { op: Operation; currency: string; expanded: boolean; onToggle: () => void }) {
   return (
     <>
-      <tr
-        onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
-        tabIndex={0}
-        aria-expanded={expanded}
-        className="cursor-pointer hover:bg-neutral-50 focus-visible:bg-neutral-50 dark:hover:bg-neutral-900 dark:focus-visible:bg-neutral-900"
-      >
+      {/* La fila entera es clickeable con el mouse; para teclado y lectores de
+          pantalla el control es el botón de la columna Tipo (aria-expanded no
+          está permitido en una fila de tabla). */}
+      <tr onClick={onToggle} className="cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900">
         <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">{day(op.occurredAt)}</td>
         <td className="px-4 py-2.5">
-          <span className="text-neutral-500" aria-hidden>
-            {expanded ? "▾" : "▸"}
-          </span>{" "}
-          {KIND_LABEL[op.kind]}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle();
+            }}
+            className="inline-flex items-center gap-1 text-left"
+          >
+            <span className="text-neutral-500" aria-hidden>
+              {expanded ? "▾" : "▸"}
+            </span>
+            {KIND_LABEL[op.kind]}
+          </button>
         </td>
         <td className="px-4 py-2.5">
           <span className="font-medium">{op.symbol}</span>{" "}
