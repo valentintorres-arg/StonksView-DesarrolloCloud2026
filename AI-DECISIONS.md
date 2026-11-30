@@ -532,6 +532,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 30/11/2026 — Alarmas de latencia y costo (tarea 5.39, issue #120)
+- **Problema abordado:** Solo había una alarma (errores 5xx): una API lenta, Lambdas limitadas o un gasto inesperado de AWS no avisaban.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #120 sobre la observabilidad existente (tarea 2.4).
+- **Código / Arquitectura generada:** En `template.yaml`: `ApiLatencyAlarm` (p95 de la latencia de la API mayor a 3 s en 2 de 3 períodos de 5 minutos), `LambdaThrottlesAlarm` (cualquier invocación limitada en la cuenta) y `MonthlyBudget` (AWS Budgets, con email al 80 % del gasto real y si el pronóstico supera el 100 %), con el parámetro `MonthlyBudgetUsd` (5 USD por defecto). Todo notifica por el mismo tema SNS / email (`AlarmEmail`) que la alarma de 5xx; el presupuesto solo se crea si hay email. El readme documenta los permisos de Budgets que hay que sumar a la policy de deploy.
+- **Validación y Corrección Humana:** Se pidió 2 de 3 períodos para la latencia para que un arranque en frío aislado no dispare la alarma. Se eligió AWS Budgets en lugar de una alarma de facturación de CloudWatch porque esa métrica solo existe en us-east-1 y el stack está en us-east-2. Se validó la sintaxis YAML; el deploy real queda para Fermín, que tiene que sumar los permisos de Budgets a la policy antes de mergear.
+
+---
+
 ## 30/11/2026 — PWA instalable (tarea 5.32, issue #113)
 - **Problema abordado:** La app no se podía instalar en el celular o la computadora, y sin conexión mostraba el error del navegador.
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #113 sobre el service worker que ya existía para Web Push.
