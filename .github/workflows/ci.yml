@@ -37,6 +37,45 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
 
+  # Tests end to end (issue #115): Playwright contra el build estático en modo
+  # demo, en escritorio y celular. No necesitan la API ni secretos: Supabase
+  # recibe valores de mentira porque la demo no lo usa.
+  e2e:
+    name: E2E (Playwright, modo demo)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      NEXT_PUBLIC_SUPABASE_URL: https://e2e.supabase.invalid
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: e2e
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
+      - name: Guardar el reporte si falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results
+          retention-days: 7
+
   backend:
     name: Backend (typecheck, test, SAM validate y build)
     runs-on: ubuntu-latest
