@@ -329,6 +329,8 @@ export interface CsvLineError {
 export interface CsvImportResult {
   imported: number;
   holdings: Holding[];
+  format?: "stonksview" | "binance" | "broker_ar";
+  skipped?: Array<{ line: number; reason: string }>;
 }
 
 export class ApiError extends Error {
@@ -502,10 +504,10 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ endpoint }),
     }),
-  importHoldingsCsv: (portfolioId: string, csv: string) =>
+  importHoldingsCsv: (portfolioId: string, csv: string, options: { sourceName?: string; assetClass?: string } = {}) =>
     request<CsvImportResult>(`/portfolios/${encodeURIComponent(portfolioId)}/holdings/import`, {
       method: "POST",
-      body: JSON.stringify({ csv }),
+      body: JSON.stringify({ csv, ...options }),
     }),
   news: (symbol: string, assetClass: string) =>
     request<{ symbol: string; assetClass: string; items: NewsItem[] }>(

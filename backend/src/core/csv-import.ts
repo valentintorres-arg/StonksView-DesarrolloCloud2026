@@ -11,6 +11,7 @@ import {
   type StoreResult,
   toHolding,
 } from "./portfolios";
+import { type Candidate, type CsvFormat, detectFormat, FORMAT_LABEL, type Skipped, translate } from "./csv-formats";
 import { internalError, invalidRequest, mapRpcError, type Outcome } from "./rpc";
 
 const MAX_ROWS = 500;
@@ -30,10 +31,16 @@ export interface CsvLineError {
 export interface CsvImportResult {
   imported: number;
   holdings: Holding[];
+  // Formato reconocido (tarea 5.20) y filas que no son compras.
+  format: CsvFormat;
+  skipped: Skipped[];
 }
 
 const requestSchema = z.object({
   csv: z.string().trim().min(1, { message: "El archivo CSV está vacío" }),
+  // Para CSV de exchanges y brokers: sede y clase de activo de los lotes.
+  sourceName: z.string().trim().max(60).optional(),
+  assetClass: z.enum(["crypto", "stock", "etf", "forex", "other", "cedear"]).optional(),
 });
 
 const portfolioIdSchema = z.uuid({ message: "portfolioId debe ser un UUID" });
@@ -130,6 +137,10 @@ export async function importHoldingsCsv(
   }
 
   const headerRow = rows[0]!;
+  const format = detectFormat(headerRow.cells);
+  if (format !== null && format !== "stonksview") {
+    return importTranslated(parsedId.data, format, headerRow.cells, rows.slice(1), parsedBody.data, store, onError);
+  }
   const headers = headerRow.cells.map((h) => h.toLowerCase());
   const missing = REQUIRED_HEADERS.filter((req) => !headers.includes(req));
   if (missing.length > 0) {
@@ -137,7 +148,7 @@ export async function importHoldingsCsv(
       status: 400,
       body: {
         error: "invalid_request",
-        message: `Faltan columnas obligatorias: ${missing.join(", ")}`,
+        message: `No se reconoce el formato: faltan columnas obligatorias (${missing.join(", ")}). Se aceptan el formato de StonksView, el historial de operaciones de Binance y los reportes de brokers argentinos.`,
         errors: [{ line: headerRow.line, message: `Faltan columnas: ${missing.join(", ")}` }],
       } as never,
     };
@@ -155,14 +166,60 @@ export async function importHoldingsCsv(
     };
   }
 
-  const errors: CsvLineError[] = [];
+  const candidates: Candidate[] = dataRows.map((row) => ({
+    line: row.line,
+    values: Object.fromEntries(headers.map((h, i) => [h, row.cells[i]])),
+  }));
+  return validateAndInsert(parsedId.data, "stonksview", candidates, [], [], store, onError);
+}
+
+async function importTranslated(
+  portfolioId: string,
+  format: Exclude<CsvFormat, "stonksview">,
+  headers: string[],
+  dataRows: { line: number; cells: string[] }[],
+  options: { sourceName?: string; assetClass?: string },
+  store: CsvImportStore,
+  onError: OnError,
+): Promise<Outcome<CsvImportResult>> {
+  if (dataRows.length > MAX_ROWS) {
+    return {
+      status: 400,
+      body: {
+        error: "invalid_request",
+        message: `El CSV supera el máximo de ${MAX_ROWS} filas por importación`,
+        errors: [{ line: 1, message: `Máximo permitido: ${MAX_ROWS} filas` }],
+      } as never,
+    };
+  }
+  const translation = translate(format, headers, dataRows, options);
+  if (translation.candidates.length === 0 && translation.errors.length === 0) {
+    return {
+      status: 400,
+      body: {
+        error: "invalid_request",
+        message: `Se reconoció un CSV de ${FORMAT_LABEL[format]}, pero no tiene compras para importar.`,
+        errors: translation.skipped.slice(0, 20).map((s) => ({ line: s.line, message: s.reason })),
+      } as never,
+    };
+  }
+  return validateAndInsert(portfolioId, format, translation.candidates, translation.errors, translation.skipped, store, onError);
+}
+
+async function validateAndInsert(
+  portfolioId: string,
+  format: CsvFormat,
+  candidates: Candidate[],
+  translationErrors: CsvLineError[],
+  skipped: Skipped[],
+  store: CsvImportStore,
+  onError: OnError,
+): Promise<Outcome<CsvImportResult>> {
+  const errors: CsvLineError[] = [...translationErrors];
   const validRows: z.infer<typeof createHoldingSchema>[] = [];
 
-  for (const row of dataRows) {
-    const get = (col: string) => {
-      const idx = headers.indexOf(col);
-      return idx >= 0 ? row.cells[idx] : undefined;
-    };
+  for (const row of candidates) {
+    const get = (col: string) => row.values[col];
 
     const candidate = {
       symbol: get("symbol") ?? "",
@@ -192,6 +249,7 @@ export async function importHoldingsCsv(
     }
   }
 
+  errors.sort((a, b) => a.line - b.line);
   if (errors.length > 0) {
     return {
       status: 400,
@@ -206,7 +264,7 @@ export async function importHoldingsCsv(
   // RN-07: normaliza sedes contra las existentes del portfolio y dentro del propio CSV.
   let existing: StoreResult<HoldingRow[]>;
   try {
-    existing = await store.listHoldings(parsedId.data, true);
+    existing = await store.listHoldings(portfolioId, true);
   } catch (error) {
     onError(error);
     return internalError(MESSAGES.internal);
@@ -228,7 +286,7 @@ export async function importHoldingsCsv(
     if (!canonicalSources.has(key)) canonicalSources.set(key, sourceName);
 
     return {
-      portfolio_id: parsedId.data,
+      portfolio_id: portfolioId,
       symbol: h.symbol,
       asset_class: h.assetClass,
       quantity: h.quantity,
@@ -264,6 +322,8 @@ export async function importHoldingsCsv(
     body: {
       imported: created.data.length,
       holdings: created.data.map(toHolding),
+      format,
+      skipped,
     },
   };
 }

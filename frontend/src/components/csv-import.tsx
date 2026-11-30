@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PortfolioGate } from "@/components/portfolio-gate";
-import { api, ApiError, type CsvLineError, type Portfolio } from "@/lib/api";
+import { api, ApiError, type CsvImportResult, type CsvLineError, type Portfolio } from "@/lib/api";
+import { detectCsvFormat, FORMAT_LABEL } from "@/lib/csv-format";
+import { ASSET_CLASS_OPTIONS } from "@/lib/format";
+
+const FIELD = "mt-1 w-full rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-sm dark:border-neutral-700";
 
 const SAMPLE_CSV = [
   "symbol,asset_class,quantity,cost_basis,source_type,source_name,acquired_at",
@@ -37,7 +41,9 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [csvText, setCsvText] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
-  const [importedCount, setImportedCount] = useState<number | null>(null);
+  const [result, setResult] = useState<CsvImportResult | null>(null);
+  const [sourceName, setSourceName] = useState("");
+  const [assetClass, setAssetClass] = useState("cedear");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lineErrors, setLineErrors] = useState<CsvLineError[]>([]);
 
@@ -53,7 +59,7 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setImportedCount(null);
+    setResult(null);
     setErrorMessage(null);
     setLineErrors([]);
 
@@ -72,13 +78,17 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
     if (!csvText.trim()) return;
 
     setSubmitting(true);
-    setImportedCount(null);
+    setResult(null);
     setErrorMessage(null);
     setLineErrors([]);
 
     try {
-      const result = await api.importHoldingsCsv(portfolio.id, csvText);
-      setImportedCount(result.imported);
+      setResult(
+        await api.importHoldingsCsv(portfolio.id, csvText, {
+          ...(format !== "stonksview" && sourceName.trim() ? { sourceName: sourceName.trim() } : {}),
+          ...(format === "broker_ar" ? { assetClass } : {}),
+        }),
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
@@ -92,6 +102,7 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
   }
 
   const preview = csvText ? previewLines(csvText) : [];
+  const format = preview[0] ? detectCsvFormat(preview[0]) : null;
 
   return (
     <div className="mt-4 space-y-6">
@@ -109,10 +120,21 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
       </div>
 
       <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900/40 dark:text-neutral-400">
-        <p className="font-medium text-neutral-800 dark:text-neutral-200">Columnas esperadas:</p>
-        <code className="mt-1 block break-all">
-          symbol, asset_class, quantity, cost_basis, source_type, source_name, acquired_at
-        </code>
+        <p className="font-medium text-neutral-800 dark:text-neutral-200">Formatos que se reconocen solos:</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          <li>
+            <strong>StonksView:</strong>{" "}
+            <code className="break-all">symbol, asset_class, quantity, cost_basis, source_type, source_name, acquired_at</code>
+          </li>
+          <li>
+            <strong>Binance:</strong> Órdenes → Historial de operaciones spot → Exportar (CSV). Cada compra es un lote; las
+            ventas se saltean.
+          </li>
+          <li>
+            <strong>Brokers argentinos</strong> (IOL, Balanz, Bull Market, Cocos…): el historial de operaciones o el reporte
+            de cartera guardado como CSV, con columnas como Símbolo o Especie, Cantidad y Precio.
+          </li>
+        </ul>
       </div>
 
       <form onSubmit={handleImport} className="space-y-4">
@@ -129,6 +151,47 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
           />
           {fileName && <p className="mt-1 text-xs text-neutral-500">Seleccionado: {fileName}</p>}
         </div>
+
+        {preview.length > 0 && (
+          <p role="status" className="text-sm">
+            {format ? (
+              <>
+                Formato detectado: <strong>{FORMAT_LABEL[format]}</strong>
+              </>
+            ) : (
+              <span className="text-amber-700 dark:text-amber-400">
+                No se reconoce el formato. Revisá los encabezados o usá el CSV de ejemplo.
+              </span>
+            )}
+          </p>
+        )}
+
+        {(format === "binance" || format === "broker_ar") && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="font-medium">Sede de los lotes</span>
+              <input
+                value={sourceName}
+                onChange={(e) => setSourceName(e.target.value)}
+                maxLength={60}
+                placeholder={format === "binance" ? "Binance" : "IOL, Balanz…"}
+                className={FIELD}
+              />
+            </label>
+            {format === "broker_ar" && (
+              <label className="block text-sm">
+                <span className="font-medium">Clase de activo</span>
+                <select value={assetClass} onChange={(e) => setAssetClass(e.target.value)} className={FIELD}>
+                  {ASSET_CLASS_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
 
         {preview.length > 0 && (
           <div className="space-y-2">
@@ -174,15 +237,34 @@ function CsvImportForm({ portfolio }: { portfolio: Portfolio }) {
         </div>
       </form>
 
-      {importedCount !== null && (
+      {result !== null && (
         <div
           role="status"
-          className="rounded-md bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+          className="space-y-2 rounded-md bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
         >
-          Se importaron <strong>{importedCount}</strong> tenencias correctamente.{" "}
-          <Link href="/tenencias/" className="font-semibold underline">
-            Ver tenencias
-          </Link>
+          <p>
+            Se importaron <strong>{result.imported}</strong> tenencias correctamente.{" "}
+            <Link href="/tenencias/" className="font-semibold underline">
+              Ver tenencias
+            </Link>
+          </p>
+          {result.skipped && result.skipped.length > 0 && (
+            <details className="text-xs">
+              <summary className="cursor-pointer">
+                {result.skipped.length} {result.skipped.length === 1 ? "fila salteada" : "filas salteadas"} (no son compras)
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {result.skipped.map((s) => (
+                  <li key={s.line}>
+                    Línea {s.line}: {s.reason}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/tenencias/vender/" className="mt-1 inline-block font-semibold underline">
+                Registrar ventas
+              </Link>
+            </details>
+          )}
         </div>
       )}
 
