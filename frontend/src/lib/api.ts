@@ -2,6 +2,7 @@
 // cada request: la API lo usa para que RLS se aplique como el usuario.
 // Los montos llegan como string decimal exacto; se formatean solo al mostrar.
 
+import { DemoReadOnlyError, demoResponse, isDemo } from "./demo";
 import { getSupabase } from "./supabase";
 
 export interface Portfolio {
@@ -337,6 +338,13 @@ function baseUrl(): string {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Modo demo (issue #102): datos de ejemplo y sin escrituras.
+  if (isDemo()) {
+    if ((init.method ?? "GET") !== "GET") throw new ApiError(403, new DemoReadOnlyError().message);
+    const demo = demoResponse(path);
+    if (demo === null) throw new ApiError(404, "No disponible en el modo demo.");
+    return structuredClone(demo) as T;
+  }
   const { data } = await getSupabase().auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError(401, "La sesión venció. Volvé a iniciar sesión.");

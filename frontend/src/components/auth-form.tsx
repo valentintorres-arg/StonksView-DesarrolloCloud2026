@@ -117,6 +117,12 @@ export function AuthForm(props: AuthFormProps) {
             </Link>
           </p>
         )}
+        <div className="mt-6 border-t border-neutral-200 pt-4 text-center text-sm dark:border-neutral-800">
+          <Link href="/demo/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Probar la demo sin cuenta
+          </Link>
+          <p className="mt-0.5 text-xs text-neutral-500">Un portfolio de ejemplo, de solo lectura.</p>
+        </div>
       </div>
     </main>
   );
