@@ -57,7 +57,8 @@ test("historial: ventas con su ganancia y filtro por activo", async ({ page }) =
 test("detalle de un activo con su gráfico", async ({ page }) => {
   await enterDemo(page);
   await page.goto("/activo/?simbolo=BTC&clase=crypto");
-  await expect(page.getByRole("heading", { name: "BTC" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "BTC", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Noticias sobre BTC" })).toBeVisible();
   await expect(page.getByRole("img", { name: /Precio de BTC/ })).toBeVisible();
   await page.getByRole("button", { name: "1 año" }).click();
   await expect(page.getByRole("button", { name: "1 año" })).toHaveAttribute("aria-pressed", "true");
