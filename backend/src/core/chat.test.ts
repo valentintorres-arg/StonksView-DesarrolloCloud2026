@@ -70,6 +70,22 @@ describe("askPortfolio", () => {
     expect(out).toEqual({ status: 200, body: { state: "ok", answer: "Este año ganaste 500.00 USD vendiendo ETH." } });
   });
 
+  it("propone una acción sin ejecutarla (tarea 5.41)", async () => {
+    const d = deps('{"accion":"registrar_venta","simbolo":"ETH","cantidad":"0.5","precio":"2100"}');
+    const out = await askPortfolio(P, { question: "Vendí 0,5 ETH a 2100" }, d);
+    expect(out).toMatchObject({
+      status: 200,
+      body: {
+        state: "accion",
+        answer: "Registrar una venta de 0,5 ETH a US$ 2.100, método FIFO.",
+        action: { type: "sale", payload: { symbol: "ETH", assetClass: "crypto", quantity: "0.5", salePrice: "2100" } },
+      },
+    });
+    // Si la acción no se puede, responde con el motivo y nada para confirmar.
+    const tooMuch = await askPortfolio(P, { question: "Vendí 9 ETH" }, deps('{"accion":"registrar_venta","simbolo":"ETH","cantidad":"9","precio":"2100"}'));
+    expect(tooMuch).toEqual({ status: 200, body: { state: "ok", answer: "No te alcanza: tenés 2 ETH y querés vender 9." } });
+  });
+
   it("descarta una respuesta con números inventados", async () => {
     const d = deps("Ganaste 9876 USD.");
     const out = await askPortfolio(P, { question: "¿Cuánto gané?" }, d);
