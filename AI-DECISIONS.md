@@ -524,6 +524,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 30/11/2026 — Página pública de estado (tarea 5.20, issue #101)
+- **Problema abordado:** No había una forma rápida de mostrar que la infraestructura funciona (en la defensa o ante un problema) sin entrar a la consola de AWS.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #101.
+- **Código / Arquitectura generada:** `/estado/`, sin login: consulta `GET /health` cada 30 segundos desde el navegador y muestra el estado de cada componente (frontend en S3 + CloudFront, API Gateway + Lambda, Supabase), la latencia medida con un historial de las últimas 20 mediciones y el último despliegue (commit enlazado a GitHub y fecha). `deploy.yml` pasa `NEXT_PUBLIC_COMMIT_SHA` y `NEXT_PUBLIC_BUILD_TIME` al build del frontend. El login suma el link "Estado del servicio".
+- **Validación y Corrección Humana:** Un 503 de `/health` se interpreta como API arriba y base caída, y más de 2 s de latencia como "lento"; se aclara que la primera medición incluye el arranque en frío de la Lambda. Se verificaron `pnpm typecheck`, `pnpm lint` y la página en el navegador contra la API local (todo operativo, 447 ms); se corrigió el ancho de las barras de latencia para que el historial crezca de izquierda a derecha.
+
+---
+
 ## 30/11/2026 — Alarmas de latencia y costo (tarea 5.39, issue #120)
 - **Problema abordado:** Solo había una alarma (errores 5xx): una API lenta, Lambdas limitadas o un gasto inesperado de AWS no avisaban.
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #120 sobre la observabilidad existente (tarea 2.4).
