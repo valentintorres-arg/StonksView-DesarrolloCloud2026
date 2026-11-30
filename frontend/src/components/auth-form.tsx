@@ -56,14 +56,14 @@ export function AuthForm(props: AuthFormProps) {
         aria-hidden
         className="relative hidden overflow-hidden bg-neutral-950 p-12 text-white lg:flex lg:flex-col lg:justify-between"
       >
-        <Logo className="text-lg text-white" />
+        <Logo className="text-lg text-white [&_.font-normal]:text-neutral-300" />
         <div className="relative z-10 max-w-md">
           <p className="text-5xl font-bold leading-[1.05] tracking-tight">Todo tu patrimonio, en un solo lugar.</p>
-          <p className="mt-5 text-lg text-neutral-400">
+          <p className="mt-5 text-lg text-neutral-300">
             Exchanges, wallets, brokers y bancos, consolidados. Transferí entre tus sedes sin romper el costo base.
           </p>
         </div>
-        <p className="relative z-10 text-sm text-neutral-500">StonksView · UTN FRLP</p>
+        <p className="relative z-10 text-sm text-neutral-300">StonksView · UTN FRLP</p>
         <div className="pointer-events-none absolute -bottom-40 -right-40 h-[28rem] w-[28rem] rounded-full bg-emerald-700/30 blur-3xl" />
       </aside>
 
