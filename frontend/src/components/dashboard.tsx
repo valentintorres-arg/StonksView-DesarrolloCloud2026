@@ -230,9 +230,9 @@ function Welcome() {
   return <p className="mb-1 text-base font-medium text-neutral-500">{name ? `¡Bienvenido, ${name}!` : "¡Bienvenido!"}</p>;
 }
 
+// Solo lo que no está en la barra de navegación (Tenencias y Rebalanceo ya
+// están arriba).
 const QUICK_LINKS = [
-  { href: "/tenencias/", label: "Tenencias" },
-  { href: "/rebalanceo/", label: "Rebalancear" },
   { href: "/simulacion/", label: "Simular" },
   { href: "/cobros/", label: "Cobros" },
   { href: "/portfolios/", label: "Portfolios" },
