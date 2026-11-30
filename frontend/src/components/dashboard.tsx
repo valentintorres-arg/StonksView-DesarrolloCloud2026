@@ -14,6 +14,7 @@ import { InsightCard } from "@/components/insight-card";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
+import { SavingsGoalSection } from "@/components/savings-goal";
 
 export function Dashboard() {
   const [portfolios, setPortfolios, reloadPortfolios] = useLoad(api.listPortfolios, []);
@@ -171,6 +172,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         thresholdPercent={metrics.concentration.thresholdPercent}
         currency={currency}
       />
+      <SavingsGoalSection portfolioId={portfolio.id} currentTotal={metrics.totalValue} currency={currency} />
     </section>
   );
 }
