@@ -6,6 +6,7 @@
 
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { DEMO_SESSION, exitDemo, isDemo } from "./demo";
 import { getSupabase } from "./supabase";
 
 export type AuthState =
@@ -24,6 +25,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState>({ status: "loading", session: null });
 
   useEffect(() => {
+    // Modo demo (issue #102): sesión de mentira, sin Supabase.
+    if (isDemo()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee sessionStorage, que solo existe en el cliente
+      setAuth({ status: "signed-in", session: DEMO_SESSION });
+      return;
+    }
     const supabase = getSupabase();
     const apply = (session: Session | null) =>
       setAuth(session ? { status: "signed-in", session } : { status: "signed-out", session: null });
@@ -37,6 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       auth,
       signOut: async () => {
+        if (isDemo()) {
+          exitDemo();
+          setAuth({ status: "signed-out", session: null });
+          return;
+        }
         await getSupabase().auth.signOut();
       },
     }),

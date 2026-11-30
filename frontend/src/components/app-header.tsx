@@ -47,6 +47,18 @@ export function AppHeader() {
 
   return (
     <>
+      {auth.status === "signed-in" && auth.session.access_token === "demo" && (
+        <div className="border-b border-neutral-200 bg-neutral-100 px-4 py-1.5 text-center text-xs dark:border-neutral-800 dark:bg-neutral-900">
+          Estás viendo la <strong>demo</strong>: un portfolio de ejemplo de solo lectura.{" "}
+          <Link href="/registro/" onClick={() => void signOut()} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            Crear mi cuenta
+          </Link>{" "}
+          ·{" "}
+          <button type="button" onClick={() => void signOut()} className="font-medium hover:underline">
+            Salir de la demo
+          </button>
+        </div>
+      )}
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-surface dark:border-neutral-800">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-stretch justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-stretch gap-8">
