@@ -5,7 +5,7 @@
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
 import { generateInsight, type InsightStore, latestInsight, listInsights, type Llm } from "../core/insights";
 import type { Outcome } from "../core/rpc";
-import { groqFromEnv } from "./groq";
+import { llmFromEnv } from "./groq";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
 import { supabaseInsightStore } from "./insight-store";
@@ -71,5 +71,5 @@ export const handler = withRequestLog(
       ...priceDeps,
       insights: supabaseInsightStore(client),
     };
-  }, groqFromEnv()),
+  }, llmFromEnv()),
 );
