@@ -45,7 +45,6 @@ model Portfolio {
   snapshots    Snapshot[]
   priceAlerts  PriceAlert[]
   income       Income[]
-  termDeposits TermDeposit[]
   aiInsights   AiInsight[]
 
   @@index([userId])
@@ -59,7 +58,7 @@ model Holding {
   assetClass   String    @map("asset_class") // check: in ('crypto','stock','etf','forex','other','cedear')
   quantity     Decimal   @db.Decimal // check: quantity >= 0 (0 = lote agotado por una venta, se conserva por historial; migración 03sellholding)
   costBasis    Decimal?  @map("cost_basis") @db.Decimal // check: cost_basis >= 0
-  sourceType   String    @map("source_type") // check: in ('exchange','wallet','broker','bank','other')
+  sourceType   String    @map("source_type") // check: in ('exchange','wallet','broker','other')
   sourceName   String    @map("source_name")
   acquiredAt   DateTime? @map("acquired_at") @db.Timestamptz(6)
   notes        String?
@@ -267,29 +266,4 @@ model UserLlmSettings {
   updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   @@map("user_llm_settings")
-}
-
-// Plazos fijos y FCI (10termdeposits, issue #171). El devengado lo calcula el
-// backend: monto × (1 + TNA/100/365 × días).
-model TermDeposit {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId       String    @map("user_id") @db.Uuid // references auth.users(id), default auth.uid()
-  portfolioId  String    @map("portfolio_id") @db.Uuid
-  kind         String // check: in ('plazo_fijo','fci')
-  currency     String // check: in ('USD','ARS')
-  amount       Decimal   @db.Decimal // check: amount > 0
-  tna          Decimal   @db.Decimal // check: 0 <= tna <= 1000 (porcentaje)
-  startDate    DateTime  @map("start_date") @db.Date
-  maturityDate DateTime? @map("maturity_date") @db.Date // obligatoria en plazo_fijo, nula en fci
-  sourceName   String    @map("source_name")
-  sourceType   String    @default("bank") @map("source_type")
-  settledAt    DateTime? @map("settled_at") @db.Timestamptz(6)
-  notes        String? // check: char_length(notes) <= 200
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  portfolio Portfolio @relation(fields: [portfolioId], references: [id])
-
-  @@index([portfolioId, startDate(sort: Desc)])
-  @@index([userId])
-  @@map("term_deposits")
 }
