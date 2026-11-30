@@ -1,63 +1,146 @@
 "use client";
 
 // Barra superior de las pantallas privadas: marca, navegación, alta de
-// tenencia (siempre visible, según la spec), email y cierre de sesión.
+// tenencia (siempre visible, según la spec), tema, email y cierre de sesión.
+// En el celular la navegación pasa a una barra fija abajo, con íconos.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ComponentType, type SVGProps } from "react";
+import {
+  AlertIcon,
+  DashboardIcon,
+  HoldingsIcon,
+  Logo,
+  LogoutIcon,
+  MarketIcon,
+  MoonIcon,
+  PlusIcon,
+  RebalanceIcon,
+  SunIcon,
+  SystemIcon,
+} from "@/components/icons";
 import { useAuth } from "@/lib/auth";
+import { applyTheme, readTheme, subscribeTheme, type ThemeChoice } from "@/lib/theme";
+
+const SECTIONS: Array<{ href: string; label: string; icon: ComponentType<SVGProps<SVGSVGElement>> }> = [
+  { href: "/", label: "Dashboard", icon: DashboardIcon },
+  { href: "/tenencias/", label: "Tenencias", icon: HoldingsIcon },
+  { href: "/mercado/", label: "Mercado", icon: MarketIcon },
+  { href: "/alertas/", label: "Alertas", icon: AlertIcon },
+  { href: "/rebalanceo/", label: "Rebalanceo", icon: RebalanceIcon },
+];
+
+const ICON_BUTTON =
+  "grid h-8 w-8 place-items-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-900 dark:hover:text-neutral-100";
+
+function useActive() {
+  const pathname = usePathname();
+  return (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href) || `${pathname}/` === href;
+}
 
 export function AppHeader() {
   const { auth, signOut } = useAuth();
   const email = auth.status === "signed-in" ? auth.session.user.email : null;
+  const isActive = useActive();
 
   return (
-    <header className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-4 sm:px-6 dark:border-neutral-800">
-      <nav aria-label="Principal" className="flex items-center gap-4 text-sm">
-        <Link href="/" className="text-base font-semibold">
-          StonksView
-        </Link>
-        <NavLink href="/">Dashboard</NavLink>
-        <NavLink href="/tenencias/">Tenencias</NavLink>
-        <NavLink href="/mercado/">Mercado</NavLink>
-        <NavLink href="/alertas/">Alertas</NavLink>
-        <NavLink href="/rebalanceo/">Rebalanceo</NavLink>
+    <>
+      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-surface dark:border-neutral-800">
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-stretch justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-stretch gap-8">
+            <Link href="/" aria-label="StonksView, ir al dashboard" className="flex items-center">
+              <Logo className="text-[15px]" />
+            </Link>
+            <nav aria-label="Principal" className="hidden items-stretch gap-6 text-sm md:flex">
+              {SECTIONS.map(({ href, label }) => {
+                const active = isActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    aria-current={active ? "page" : undefined}
+                    className={`-mb-px flex items-center border-b-2 transition-colors ${
+                      active
+                        ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
+                        : "border-transparent text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+          <div className="flex items-center gap-1.5 text-sm">
+            <span className="mr-2 hidden max-w-56 truncate text-xs text-neutral-500 xl:inline" title={email ?? undefined}>
+              {email}
+            </span>
+            <ThemeToggle />
+            <button type="button" onClick={() => void signOut()} aria-label="Cerrar sesión" title="Cerrar sesión" className={ICON_BUTTON}>
+              <LogoutIcon width={17} height={17} />
+            </button>
+            <Link
+              href="/tenencias/nueva/"
+              aria-label="Nueva tenencia"
+              className="ml-2 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md bg-neutral-900 px-3 text-[13px] font-medium text-white hover:bg-neutral-700 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
+            >
+              <PlusIcon width={15} height={15} />
+              <span className="hidden sm:inline">Nueva tenencia</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <nav
+        data-mobile-nav
+        aria-label="Principal (celular)"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden dark:border-neutral-800"
+      >
+        <ul className="grid grid-cols-5">
+          {SECTIONS.map(({ href, label, icon: Icon }) => {
+            const active = isActive(href);
+            return (
+              <li key={href}>
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  className={`-mt-px flex flex-col items-center gap-0.5 border-t-2 pb-2 pt-2 text-[10.5px] ${
+                    active
+                      ? "border-neutral-900 font-medium text-neutral-900 dark:border-neutral-100 dark:text-neutral-100"
+                      : "border-transparent text-neutral-500"
+                  }`}
+                >
+                  <Icon width={20} height={20} strokeWidth={1.6} />
+                  <span className="max-w-full truncate px-0.5">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
-      <div className="flex items-center gap-2 text-sm sm:gap-4">
-        <Link
-          href="/tenencias/nueva/"
-          aria-label="Nueva tenencia"
-          className="whitespace-nowrap rounded-md bg-emerald-700 px-3 py-1.5 font-semibold text-white hover:bg-emerald-800"
-        >
-          <span className="sm:hidden">+ Tenencia</span>
-          <span className="hidden sm:inline">Nueva tenencia</span>
-        </Link>
-        <span className="hidden text-neutral-500 sm:inline">{email}</span>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="whitespace-nowrap rounded-md border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
-        >
-          Cerrar sesión
-        </button>
-      </div>
-    </header>
+    </>
   );
 }
 
-// En el celular solo queda la marca; las secciones se alcanzan desde ahí y
-// desde los links de cada pantalla.
-function NavLink({ href, children }: { href: string; children: ReactNode }) {
-  const pathname = usePathname();
-  const active = pathname === href || pathname === href.replace(/\/$/, "");
+const NEXT: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
+const LABEL: Record<ThemeChoice, string> = { system: "Tema del sistema", light: "Tema claro", dark: "Tema oscuro" };
+
+function ThemeToggle() {
+  // En el HTML estático no se sabe la elección: se asume "system" y se
+  // corrige al hidratar.
+  const choice = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as ThemeChoice);
+  const Icon = choice === "light" ? SunIcon : choice === "dark" ? MoonIcon : SystemIcon;
   return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`hidden sm:inline ${active ? "font-semibold" : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"}`}
+    <button
+      type="button"
+      onClick={() => applyTheme(NEXT[choice])}
+      aria-label={`${LABEL[choice]}. Cambiar a ${LABEL[NEXT[choice]].toLowerCase()}`}
+      title={LABEL[choice]}
+      className={ICON_BUTTON}
     >
-      {children}
-    </Link>
+      <Icon width={17} height={17} />
+    </button>
   );
 }
