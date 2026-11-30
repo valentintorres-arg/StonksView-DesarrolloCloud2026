@@ -17,9 +17,10 @@ import {
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
+import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
-import { supabasePortfolioStore, supabasePriceStore } from "./portfolio-store";
+import { supabasePortfolioStore, supabasePriceStore, supabaseSnapshotStore } from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
 import { supabaseForUser } from "./supabase";
@@ -28,7 +29,14 @@ import { supabaseForUser } from "./supabase";
 export interface Stores extends PriceRefreshDeps {
   portfolios: PortfolioStore & Partial<CsvImportStore>;
   prices: PriceStore;
+  // Fotos del patrimonio (tarea 5.3); opcional para los tests que no las usan.
+  snapshots?: SnapshotStore;
 }
+
+const NO_SNAPSHOTS: Outcome<never> = {
+  status: 500,
+  body: { error: "internal_error", message: "Las fotos del patrimonio no están disponibles" },
+};
 
 export type StoreFactory = (accessToken: string) => Stores;
 
@@ -41,6 +49,8 @@ export const ROUTES = [
   "PATCH /holdings/{holdingId}",
   "DELETE /holdings/{holdingId}",
   "GET /market",
+  "GET /portfolios/{portfolioId}/snapshots",
+  "POST /portfolios/{portfolioId}/snapshots",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -81,6 +91,12 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
         onError,
         refresh,
       );
+    case "GET /portfolios/{portfolioId}/snapshots":
+      if (!stores.snapshots) return Promise.resolve(NO_SNAPSHOTS);
+      return listSnapshots(params.portfolioId, store, stores.snapshots, onError);
+    case "POST /portfolios/{portfolioId}/snapshots":
+      if (!stores.snapshots) return Promise.resolve(NO_SNAPSHOTS);
+      return createSnapshot(params.portfolioId, body, store, stores.snapshots, stores.prices, onError, refresh);
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
@@ -105,6 +121,11 @@ const priceDeps = defaultPriceRefreshDeps();
 export const handler = withRequestLog(
   createHandler((token) => {
     const client = supabaseForUser(token);
-    return { portfolios: supabasePortfolioStore(client), prices: supabasePriceStore(client), ...priceDeps };
+    return {
+      portfolios: supabasePortfolioStore(client),
+      prices: supabasePriceStore(client),
+      snapshots: supabaseSnapshotStore(client),
+      ...priceDeps,
+    };
   }),
 );
