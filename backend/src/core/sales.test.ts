@@ -71,6 +71,7 @@ describe("createSale", () => {
           { holdingId: LOT_A, sourceName: "Binance", acquiredAt: "2026-01-01T00:00:00+00:00", quantity: "2", unitCost: "100", fee: "2", cost: "202" },
           { holdingId: LOT_B, sourceName: "Ledger", acquiredAt: null, quantity: "0.5", unitCost: "200", fee: "0", cost: "100.0" },
         ],
+        cashCredited: "0",
       },
     });
   });

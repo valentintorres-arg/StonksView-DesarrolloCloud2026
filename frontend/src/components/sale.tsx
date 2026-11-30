@@ -252,6 +252,12 @@ function SaleDone({ result, symbol, currency }: { result: SaleResult; symbol: st
           tone={gain > 0 ? "text-emerald-700 dark:text-emerald-400" : gain < 0 ? "text-red-700 dark:text-red-400" : ""}
         />
       </dl>
+      {Number(result.cashCredited ?? 0) > 0 && (
+        <p className="mt-4 rounded-md bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
+          Quedaron <strong>{money(result.cashCredited!, currency)}</strong> en efectivo ({currency}) en{" "}
+          {[...new Set(result.lotsConsumed.map((l) => l.sourceName))].join(" y ")}. Los ves en Tenencias como {currency}.
+        </p>
+      )}
       <h3 className="mt-5 text-sm font-semibold">Lotes consumidos</h3>
       <ul className="mt-2 divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
         {result.lotsConsumed.map((l, i) => (

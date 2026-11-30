@@ -64,6 +64,8 @@ export interface SaleResult {
   realizedGain: string;
   method: (typeof COST_METHODS)[number];
   lotsConsumed: LotConsumed[];
+  // Efectivo que quedó en la sede (moneda base del portfolio).
+  cashCredited: string;
 }
 
 export type SaleOutcome = Outcome<SaleResult>;
@@ -96,6 +98,8 @@ const rpcResultSchema = z.object({
       cost: amount,
     }),
   ),
+  // Desde 11cashfromsales: lo acreditado como efectivo en la sede.
+  cash_credited: amount.optional(),
 });
 
 export async function createSale(
@@ -138,6 +142,7 @@ export async function createSale(
       salePrice: sale.sale_price,
       proceeds: sale.proceeds,
       costBasis: sale.cost_basis,
+      cashCredited: sale.cash_credited ?? "0",
       realizedGain: sale.realized_gain,
       method: sale.method,
       lotsConsumed: sale.lots_consumed.map((lot) => ({

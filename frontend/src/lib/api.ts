@@ -254,6 +254,8 @@ export interface SaleResult {
   proceeds: string;
   costBasis: string;
   realizedGain: string;
+  // Lo que quedó como efectivo en la sede de cada lote (11cashfromsales).
+  cashCredited?: string;
   method: "fifo" | "lifo";
   lotsConsumed: Array<{
     holdingId: string;
