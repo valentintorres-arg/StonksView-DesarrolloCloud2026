@@ -24,6 +24,7 @@ interface AuthFormProps {
   onSubmit: (credentials: Credentials) => Promise<string | null>;
   footer: { text: string; href: string; linkLabel: string };
   notice?: ReactNode;
+  secondaryLink?: { href: string; label: string };
 }
 
 export function AuthForm(props: AuthFormProps) {
@@ -109,6 +110,13 @@ export function AuthForm(props: AuthFormProps) {
             {props.footer.linkLabel}
           </Link>
         </p>
+        {props.secondaryLink && (
+          <p className="mt-2 text-center text-sm">
+            <Link href={props.secondaryLink.href} className="text-neutral-500 hover:underline">
+              {props.secondaryLink.label}
+            </Link>
+          </p>
+        )}
       </div>
     </main>
   );
