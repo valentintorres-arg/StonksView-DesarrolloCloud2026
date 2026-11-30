@@ -4,6 +4,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LlmSettingsForm } from "@/components/llm-settings-form";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { getSupabase } from "@/lib/supabase";
@@ -76,7 +77,9 @@ export function AccountScreen() {
       <h1 className="text-2xl font-bold">Mi cuenta</h1>
       <p className="mt-1 text-sm text-neutral-500">{email}</p>
 
-      <section className="mt-8 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+      <LlmSettingsForm />
+
+      <section className="mt-6 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
         <h2 className="text-sm font-semibold">Exportar mis datos</h2>
         <p className="mt-1 text-sm text-neutral-500">
           Descargá un archivo JSON con tus portfolios, lotes, operaciones, fotos del patrimonio, alertas e insights.

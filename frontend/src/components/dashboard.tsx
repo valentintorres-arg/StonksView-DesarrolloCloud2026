@@ -11,6 +11,7 @@ import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMone
 import { ErrorBox, Status } from "@/components/feedback";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
+import { PortfolioChat } from "@/components/portfolio-chat";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
@@ -145,6 +146,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
       )}
 
       <InsightCard portfolioId={portfolio.id} />
+      <PortfolioChat portfolioId={portfolio.id} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <CompositionDonut
