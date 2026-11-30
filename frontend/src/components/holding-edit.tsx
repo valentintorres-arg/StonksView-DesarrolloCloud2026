@@ -147,7 +147,7 @@ function EditForm({ holding, currency }: { holding: Holding; currency: string })
             </Field>
           )}
           <div className="sm:col-span-2">
-            <Field id="notes" label="Notas" optional>
+            <Field id="notes" label="Notas" optional hint="Sumá etiquetas con #, por ejemplo #largo-plazo o #retiro: después podés filtrar por ellas en Tenencias.">
               {(props) => <textarea {...props} rows={2} value={values.notes} onChange={(e) => set("notes")(e.target.value)} />}
             </Field>
           </div>
