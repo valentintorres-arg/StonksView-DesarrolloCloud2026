@@ -41,6 +41,16 @@ export function sqlPortfolioStore(t: TestDb, userId: string): PortfolioStore {
           [input.name, input.base_currency],
         )).rows[0]!,
       ),
+    renamePortfolio: (id, name) =>
+      run(async (db) =>
+        (await db.query<PortfolioRow>(`update public.portfolios set name = $2 where id = $1 returning ${PORTFOLIO_COLUMNS}`, [id, name]))
+          .rows[0] ?? null,
+      ),
+    deletePortfolio: (id) =>
+      run(async (db) => {
+        await db.query("select public.delete_portfolio($1)", [id]);
+        return null;
+      }),
     listHoldings: (portfolioId, includeClosed) =>
       run(async (db) =>
         (await db.query<HoldingRow>(
