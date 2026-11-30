@@ -55,8 +55,9 @@ export function HoldingsScreen() {
 
 interface Data {
   positions: Position[];
-  // Detalle de cada lote (fecha, tipo de sede, notas) por id.
-  holdings: Map<string, Holding>;
+  // Detalle de cada lote (fecha, tipo de sede, notas). Array y no Map: useLoad
+  // lo guarda en sessionStorage como JSON, y un Map volvería como {}.
+  holdingList: Holding[];
   pricesAsOf: string | null;
 }
 
@@ -64,7 +65,7 @@ async function loadData(portfolioId: string): Promise<Data> {
   const [dashboard, holdings] = await Promise.all([api.dashboard(portfolioId), api.listHoldings(portfolioId)]);
   return {
     positions: dashboard.metrics.positions,
-    holdings: new Map(holdings.map((h) => [h.id, h])),
+    holdingList: holdings,
     pricesAsOf: dashboard.pricesAsOf,
   };
 }
@@ -93,7 +94,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   if (data.state === "loading") return <Status variant="list">Cargando tenencias…</Status>;
   if (data.state === "error") return <ErrorBox message={data.message} onRetry={reload} />;
 
-  const { positions, holdings } = data.data;
+  const { positions, holdingList } = data.data;
+  const holdings = new Map((holdingList ?? []).map((h) => [h.id, h]));
   if (positions.length === 0) {
     return (
       <div className="mt-12 text-center">

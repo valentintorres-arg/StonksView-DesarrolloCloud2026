@@ -218,6 +218,51 @@ export function buildEqualTargets(classes: readonly string[]): Record<string, st
   return targets;
 }
 
+// Aporte mínimo para alcanzar los objetivos solo comprando (sin vender nada).
+// Cada clase con valor actual V y objetivo p% exige un total de V × 100 / p; el
+// total necesario es el mayor de esos (o el actual), y el aporte la diferencia.
+// Una clase con valor y objetivo 0 % no se puede alcanzar sin vender: null.
+// Devuelve null también si los objetivos no suman 100 % o no son válidos.
+export function requiredContribution(
+  byAssetClass: readonly AssetClassBreakdown[],
+  targets: Record<string, string>,
+): string | null {
+  let sum = ZERO;
+  const parsed = new Map<string, Decimal>();
+  for (const [assetClass, raw] of Object.entries(targets)) {
+    const value = parseUserDecimal(raw);
+    if (value === null) return null;
+    parsed.set(assetClass, dec(value));
+    sum = add(sum, dec(value));
+  }
+  if (compare(sum, HUNDRED) !== 0) return null;
+
+  let total = ZERO;
+  for (const row of byAssetClass) total = add(total, dec(row.value));
+
+  let needed = total;
+  for (const row of byAssetClass) {
+    const value = dec(row.value);
+    if (value.units <= BIG_ZERO) continue;
+    const pct = parsed.get(row.assetClass) ?? ZERO;
+    if (pct.units === BIG_ZERO) return null;
+    const classNeeds = divide(mul(value, HUNDRED), pct, 2) ?? ZERO;
+    if (compare(classNeeds, needed) > 0) needed = classNeeds;
+  }
+  const extra = sub(needed, total);
+  return toFixed(extra.units > BIG_ZERO ? extra : ZERO, 2);
+}
+
+// Pasa un monto entre ARS y USD con el dólar MEP (pesos por dólar). null si no se puede.
+export function convertCurrency(amount: string, from: string, to: string, rate: string | null): string | null {
+  const [f, t] = [from.toUpperCase(), to.toUpperCase()];
+  if (f === t) return amount;
+  if (!rate || dec(rate).units === BIG_ZERO) return null;
+  if (f === "USD" && t === "ARS") return toFixed(mul(dec(amount), dec(rate)), 2);
+  if (f === "ARS" && t === "USD") return toFixed(divide(dec(amount), dec(rate), 8) ?? ZERO, 2);
+  return null;
+}
+
 export function computeRebalance(input: {
   totalValue: string;
   byAssetClass: readonly AssetClassBreakdown[];
