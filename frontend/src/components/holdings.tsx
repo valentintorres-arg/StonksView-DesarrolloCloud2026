@@ -17,7 +17,7 @@ import { errorMessage, useLoad } from "@/lib/use-load";
 
 export function HoldingsScreen() {
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:py-10 lg:py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Tenencias</h1>
         <Link
@@ -428,6 +428,13 @@ function LotRow({
             </span>
           ) : (
             <span className="inline-flex items-center gap-3">
+              <Link
+                href={`/tenencias/vender/?id=${encodeURIComponent(lot.id)}`}
+                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                aria-label={`Vender ${symbol} desde ${lot.sourceName}`}
+              >
+                Vender
+              </Link>
               <Link
                 href={`/tenencias/transferir/?id=${encodeURIComponent(lot.id)}`}
                 className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
