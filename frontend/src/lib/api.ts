@@ -203,6 +203,35 @@ export interface Snapshot {
   createdAt: string;
 }
 
+// Operación del historial (tarea 5.5): compra (un lote), transferencia o venta.
+interface OperationBase {
+  id: string;
+  occurredAt: string;
+  symbol: string;
+  assetClass: string | null;
+  quantity: string;
+}
+
+export type Operation =
+  | (OperationBase & {
+      kind: "purchase";
+      holdingId: string;
+      sourceName: string;
+      sourceType: string;
+      unitCost: string | null;
+      remaining: string;
+    })
+  | (OperationBase & { kind: "transfer"; fromSourceName: string; toSourceName: string })
+  | (OperationBase & {
+      kind: "sale";
+      salePrice: string;
+      proceeds: string;
+      costBasis: string;
+      realizedGain: string;
+      method: "fifo" | "lifo";
+      lots: Array<{ holdingId: string; sourceName: string; acquiredAt: string | null; quantity: string; unitCost: string; cost: string }>;
+    });
+
 // Insight con IA (tarea 4.2). `text` es null cuando no está disponible.
 export interface Insight {
   id: string | null;
@@ -342,6 +371,8 @@ export const api = {
     request<TransferResult>("/transfers", { method: "POST", body: JSON.stringify(transfer) }),
   createSale: (sale: SaleRequest) => request<SaleResult>("/sales", { method: "POST", body: JSON.stringify(sale) }),
   dashboard: (portfolioId: string) => request<Dashboard>(`/portfolios/${encodeURIComponent(portfolioId)}/metrics`),
+  listOperations: (portfolioId: string) =>
+    request<Operation[]>(`/portfolios/${encodeURIComponent(portfolioId)}/operations`),
   listSnapshots: (portfolioId: string) =>
     request<Snapshot[]>(`/portfolios/${encodeURIComponent(portfolioId)}/snapshots`),
   createSnapshot: (portfolioId: string, label?: string) =>

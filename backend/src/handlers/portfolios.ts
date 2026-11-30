@@ -17,10 +17,16 @@ import {
   updateHolding,
 } from "../core/portfolios";
 import type { Outcome } from "../core/rpc";
+import { listOperations, type OperationsStore } from "../core/operations";
 import { createSnapshot, listSnapshots, type SnapshotStore } from "../core/snapshots";
 import { json } from "./http";
 import { withRequestLog } from "./observability";
-import { supabasePortfolioStore, supabasePriceStore, supabaseSnapshotStore } from "./portfolio-store";
+import {
+  supabaseOperationsStore,
+  supabasePortfolioStore,
+  supabasePriceStore,
+  supabaseSnapshotStore,
+} from "./portfolio-store";
 import { defaultPriceRefreshDeps, priceRefresher, type PriceRefreshDeps } from "./price-refresh";
 import { NO_STORE, readAuthenticatedJson } from "./request";
 import { supabaseForUser } from "./supabase";
@@ -31,11 +37,18 @@ export interface Stores extends PriceRefreshDeps {
   prices: PriceStore;
   // Fotos del patrimonio (tarea 5.3); opcional para los tests que no las usan.
   snapshots?: SnapshotStore;
+  // Historial de operaciones (tarea 5.5); opcional por lo mismo.
+  operations?: OperationsStore;
 }
 
 const NO_SNAPSHOTS: Outcome<never> = {
   status: 500,
   body: { error: "internal_error", message: "Las fotos del patrimonio no están disponibles" },
+};
+
+const NO_OPERATIONS: Outcome<never> = {
+  status: 500,
+  body: { error: "internal_error", message: "El historial de operaciones no está disponible" },
 };
 
 export type StoreFactory = (accessToken: string) => Stores;
@@ -51,6 +64,7 @@ export const ROUTES = [
   "GET /market",
   "GET /portfolios/{portfolioId}/snapshots",
   "POST /portfolios/{portfolioId}/snapshots",
+  "GET /portfolios/{portfolioId}/operations",
 ] as const;
 
 function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores): Promise<Outcome<unknown>> {
@@ -97,6 +111,9 @@ function dispatch(event: APIGatewayProxyEventV2, body: unknown, stores: Stores):
     case "POST /portfolios/{portfolioId}/snapshots":
       if (!stores.snapshots) return Promise.resolve(NO_SNAPSHOTS);
       return createSnapshot(params.portfolioId, body, store, stores.snapshots, stores.prices, onError, refresh);
+    case "GET /portfolios/{portfolioId}/operations":
+      if (!stores.operations) return Promise.resolve(NO_OPERATIONS);
+      return listOperations(params.portfolioId, store, stores.operations, onError);
     default:
       return Promise.resolve({ status: 404, body: { error: "not_found", message: "Ruta inexistente" } });
   }
@@ -125,6 +142,7 @@ export const handler = withRequestLog(
       portfolios: supabasePortfolioStore(client),
       prices: supabasePriceStore(client),
       snapshots: supabaseSnapshotStore(client),
+      operations: supabaseOperationsStore(client),
       ...priceDeps,
     };
   }),
