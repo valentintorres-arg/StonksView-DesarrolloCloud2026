@@ -47,7 +47,7 @@ export function SaleScreen() {
 
 function LoadLots({ portfolio, preselected }: { portfolio: Portfolio; preselected: string | null }) {
   const [holdings, , reload] = useLoad(() => api.listHoldings(portfolio.id), [portfolio.id]);
-  if (holdings.state === "loading") return <Status>Cargando tenencias…</Status>;
+  if (holdings.state === "loading") return <Status variant="form">Cargando tenencias…</Status>;
   if (holdings.state === "error") return <ErrorBox message={holdings.message} onRetry={reload} />;
   if (holdings.data.length === 0) {
     return <p className="mt-6 text-sm text-neutral-500">No tenés tenencias para vender.</p>;

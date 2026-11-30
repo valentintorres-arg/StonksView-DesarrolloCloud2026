@@ -366,7 +366,7 @@ export function MarketScreen() {
       )}
 
       <div className="mt-4">
-        {data.state === "loading" && <Status>Cargando cotizaciones…</Status>}
+        {data.state === "loading" && <Status variant="list">Cargando cotizaciones…</Status>}
         {data.state === "error" && <ErrorBox message={data.message} onRetry={reload} />}
         {data.state === "ready" && visibleItems.length === 0 && (
           <p className="text-sm text-neutral-500">

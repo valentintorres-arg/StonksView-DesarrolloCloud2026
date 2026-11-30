@@ -14,7 +14,7 @@ export function PortfolioGate({ children }: { children: (portfolio: Portfolio) =
   const [portfolios, , reload] = useLoad(api.listPortfolios, []);
   const [chosen, setChosen] = useState<string | null>(null);
 
-  if (portfolios.state === "loading") return <Status>Cargando portfolios…</Status>;
+  if (portfolios.state === "loading") return <Status variant="dashboard">Cargando portfolios…</Status>;
   if (portfolios.state === "error") return <ErrorBox message={portfolios.message} onRetry={reload} />;
 
   if (portfolios.data.length === 0) {

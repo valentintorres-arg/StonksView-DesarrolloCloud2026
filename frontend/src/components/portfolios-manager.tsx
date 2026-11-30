@@ -28,7 +28,7 @@ export function PortfoliosManager() {
       <h1 className="mt-3 text-2xl font-bold">Portfolios</h1>
       <p className="mt-1 text-sm text-neutral-500">Creá, renombrá o borrá tus portfolios.</p>
 
-      {portfolios.state === "loading" && <Status>Cargando portfolios…</Status>}
+      {portfolios.state === "loading" && <Status variant="list">Cargando portfolios…</Status>}
       {portfolios.state === "error" && <ErrorBox message={portfolios.message} onRetry={reload} />}
       {portfolios.state === "ready" && (
         <>

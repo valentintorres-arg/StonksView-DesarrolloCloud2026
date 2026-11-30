@@ -88,7 +88,7 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   // de borrar un lote. Arranca abierta la del lote resaltado.
   const [open, setOpen] = useState<Set<string> | null>(null);
 
-  if (data.state === "loading") return <Status>Cargando tenencias…</Status>;
+  if (data.state === "loading") return <Status variant="list">Cargando tenencias…</Status>;
   if (data.state === "error") return <ErrorBox message={data.message} onRetry={reload} />;
 
   const { positions, holdings } = data.data;

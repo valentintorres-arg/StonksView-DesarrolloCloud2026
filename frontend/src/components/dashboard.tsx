@@ -9,6 +9,7 @@ import { useState, type FormEvent } from "react";
 import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api";
 import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
+import { useAuth } from "@/lib/auth";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
 import { PortfolioChat } from "@/components/portfolio-chat";
@@ -21,7 +22,7 @@ export function Dashboard() {
   const [portfolios, setPortfolios, reloadPortfolios] = useLoad(api.listPortfolios, []);
   const [chosen, setChosen] = useState<string | null>(null);
 
-  if (portfolios.state === "loading") return <Status>Cargando portfolios…</Status>;
+  if (portfolios.state === "loading") return <Status variant="dashboard">Cargando portfolios…</Status>;
   if (portfolios.state === "error") return <ErrorBox message={portfolios.message} onRetry={reloadPortfolios} />;
 
   // El elegido, o el primero si todavía no se eligió ninguno.
@@ -46,7 +47,7 @@ export function Dashboard() {
           <select
             value={selected ?? ""}
             onChange={(e) => setSelected(e.target.value)}
-            className="rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 dark:border-neutral-700"
+            className="rounded-full border border-neutral-300 bg-transparent px-4 py-1.5 font-medium dark:border-neutral-700"
           >
             {portfolios.data.map((p) => (
               <option key={p.id} value={p.id}>
@@ -64,7 +65,7 @@ export function Dashboard() {
 function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
   const [dashboard, , reload] = useLoad<DashboardData>(() => api.dashboard(portfolioId), [portfolioId]);
 
-  if (dashboard.state === "loading") return <Status>Calculando métricas…</Status>;
+  if (dashboard.state === "loading") return <Status variant="dashboard">Calculando métricas…</Status>;
   if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
 
   const { portfolio, metrics, pricesAsOf, fx, alternate } = dashboard.data;
@@ -80,37 +81,31 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
 
   return (
     <section aria-labelledby="dashboard-title">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <Welcome />
         <h1 id="dashboard-title" className="text-2xl font-bold">
           {portfolio.name}
         </h1>
-        <p className="text-xs text-neutral-500">
-          {pricesAsOf ? `Precios al ${dateTime(pricesAsOf)}` : "Sin precios cargados"} ·{" "}
-          <Link href="/tenencias/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Ver tenencias
-          </Link>{" "}
-          ·{" "}
-          <Link href="/rebalanceo/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Rebalancear
-          </Link>{" "}
-          ·{" "}
-          <Link href="/simulacion/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Simular
-          </Link>{" "}
-          ·{" "}
-          <Link href="/cobros/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Cobros
-          </Link>{" "}
-          ·{" "}
-          <Link href="/portfolios/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Portfolios
-          </Link>{" "}
-          ·{" "}
-          <Link href="/cuenta/" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            Mi cuenta
-          </Link>
+        <p className="mt-1 text-sm text-neutral-500">
+          {pricesAsOf ? `Precios al ${dateTime(pricesAsOf)}` : "Sin precios cargados"}
         </p>
       </div>
+
+      {/* Accesos rápidos en pastillas. En el celular se desplazan de costado. */}
+      <nav aria-label="Accesos rápidos" className="-mx-4 mt-5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {QUICK_LINKS.map((l) => (
+            <li key={l.href}>
+              <Link
+                href={l.href}
+                className="inline-flex items-center rounded-full bg-neutral-100 px-4 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-200 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              >
+                {l.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <div className={`mt-6 grid gap-4 ${totalReturn ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         <StatTile
@@ -220,25 +215,48 @@ function EmptyPortfolio({ name }: { name: string }) {
   );
 }
 
+// Nombre para el saludo: el del perfil si existe; si no, la parte del email
+// antes de la @, con la primera letra en mayúscula.
+function displayName(user: { email?: string; user_metadata?: Record<string, unknown> }): string | null {
+  const meta = user.user_metadata ?? {};
+  const fromMeta = [meta.full_name, meta.name, meta.display_name].find((v): v is string => typeof v === "string" && v.trim() !== "");
+  if (fromMeta) return fromMeta.trim().split(/\s+/)[0]!;
+  const local = user.email?.split("@")[0]?.split(/[._+-]/)[0];
+  return local ? local.charAt(0).toUpperCase() + local.slice(1) : null;
+}
+
+function Welcome() {
+  const { auth } = useAuth();
+  if (auth.status !== "signed-in") return null;
+  const name = displayName(auth.session.user);
+  return <p className="mb-1 text-base font-medium text-neutral-500">{name ? `¡Bienvenido, ${name}!` : "¡Bienvenido!"}</p>;
+}
+
+const QUICK_LINKS = [
+  { href: "/tenencias/", label: "Tenencias" },
+  { href: "/rebalanceo/", label: "Rebalancear" },
+  { href: "/simulacion/", label: "Simular" },
+  { href: "/cobros/", label: "Cobros" },
+  { href: "/portfolios/", label: "Portfolios" },
+  { href: "/cuenta/", label: "Mi cuenta" },
+];
+
 function StatTile({ label, value, detail, href }: { label: string; value: string; detail: string; href?: string }) {
   const body = (
     <>
-      <p className="text-sm text-neutral-500">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs text-neutral-500">{detail}</p>
+      <p className="text-sm font-medium text-neutral-500">{label}</p>
+      <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-[2rem]">{value}</p>
+      <p className="mt-2 text-xs text-neutral-500">{detail}</p>
     </>
   );
   if (href) {
     return (
-      <Link
-        href={href}
-        className="block rounded-lg border border-neutral-200 p-5 hover:border-emerald-600 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
-      >
+      <Link href={href} className="block rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">
         {body}
       </Link>
     );
   }
-  return <div className="rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">{body}</div>;
+  return <div className="rounded-lg border border-neutral-200 p-6 dark:border-neutral-800">{body}</div>;
 }
 function Notice({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
   return (

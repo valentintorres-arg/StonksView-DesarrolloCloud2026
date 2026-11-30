@@ -44,7 +44,7 @@ export function RebalanceScreen() {
   const [portfolios, , reloadPortfolios] = useLoad(api.listPortfolios, []);
   const [chosen, setChosen] = useState<string | null>(null);
 
-  if (portfolios.state === "loading") return <Status>Cargando portfolios…</Status>;
+  if (portfolios.state === "loading") return <Status variant="dashboard">Cargando portfolios…</Status>;
   if (portfolios.state === "error") return <ErrorBox message={portfolios.message} onRetry={reloadPortfolios} />;
 
   const selected = chosen ?? portfolios.data[0]?.id ?? null;
@@ -91,7 +91,7 @@ export function RebalanceScreen() {
 function RebalanceLoader({ portfolioId }: { portfolioId: string }) {
   const [dashboard, , reload] = useLoad<DashboardData>(() => api.dashboard(portfolioId), [portfolioId]);
 
-  if (dashboard.state === "loading") return <Status>Cargando composición del portfolio…</Status>;
+  if (dashboard.state === "loading") return <Status variant="dashboard">Cargando composición del portfolio…</Status>;
   if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
 
   return <RebalanceWorkspace key={dashboard.data.portfolio.id} data={dashboard.data} onReload={reload} />;

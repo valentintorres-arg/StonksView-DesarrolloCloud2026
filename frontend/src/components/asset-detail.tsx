@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ErrorBox, Status } from "@/components/feedback";
+import { ErrorBox, InlineLoading, Skeleton } from "@/components/feedback";
 import { api, type PriceHistory } from "@/lib/api";
 import { assetClassLabel, dateTime, money, percent } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
@@ -77,7 +77,13 @@ export function AssetDetailScreen() {
 function HistoryPanel({ symbol, assetClass, days }: { symbol: string; assetClass: string; days: 7 | 30 | 365 }) {
   const [history, , reload] = useLoad(() => api.priceHistory(symbol, assetClass, days), [symbol, assetClass, days]);
 
-  if (history.state === "loading") return <Status>Cargando el historial…</Status>;
+  if (history.state === "loading")
+    return (
+      <div role="status" className="mt-4">
+        <span className="sr-only">Cargando el historial…</span>
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </div>
+    );
   if (history.state === "error") return <ErrorBox message={history.message} onRetry={reload} />;
   const data = history.data;
   if (data.points.length < 2 || !data.currency) {
@@ -194,7 +200,7 @@ function NewsPanel({ symbol, assetClass }: { symbol: string; assetClass: string 
       <h2 id="news-title" className="text-sm font-semibold">
         Noticias sobre {symbol}
       </h2>
-      {news.state === "loading" && <p className="mt-3 text-sm text-neutral-500">Cargando noticias…</p>}
+      {news.state === "loading" && <InlineLoading label="Cargando noticias…" lines={3} />}
       {news.state === "error" && (
         <p className="mt-3 text-sm text-neutral-500">
           No se pudieron cargar las noticias.{" "}

@@ -52,7 +52,7 @@ function PortfolioIncome({ portfolio }: { portfolio: Portfolio }) {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const currency = portfolio.baseCurrency;
 
-  if (income.state === "loading") return <Status>Cargando cobros…</Status>;
+  if (income.state === "loading") return <Status variant="list">Cargando cobros…</Status>;
   if (income.state === "error") return <ErrorBox message={income.message} onRetry={reload} />;
 
   async function remove(item: Income) {

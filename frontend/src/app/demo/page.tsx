@@ -11,5 +11,5 @@ export default function DemoPage() {
     enterDemo();
     window.location.replace("/");
   }, []);
-  return <Status>Abriendo la demo…</Status>;
+  return <Status variant="dashboard">Abriendo la demo…</Status>;
 }

@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { assetHref } from "@/components/asset-detail";
+import { InlineLoading } from "@/components/feedback";
 import Link from "next/link";
 import { api, type Snapshot } from "@/lib/api";
 import { day, percent } from "@/lib/format";
@@ -48,7 +49,7 @@ export function IndexComparison({ snapshots }: { snapshots: Snapshot[] }) {
         </div>
       </div>
 
-      {history.state === "loading" && <p className="mt-3 text-sm text-neutral-500">Cargando el índice…</p>}
+      {history.state === "loading" && <InlineLoading label="Cargando el índice…" />}
       {history.state === "error" && <p className="mt-3 text-sm text-neutral-500">No se pudo cargar el historial del índice.</p>}
       {history.state === "ready" && !result && (
         <p className="mt-3 text-sm text-neutral-500">Hacen falta al menos dos fotos dentro del último año para comparar.</p>
