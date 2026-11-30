@@ -10,7 +10,7 @@
 // Cancelar y solo al confirmar se llama a la ruta del formulario equivalente.
 
 import Link from "next/link";
-import { useRef, useState, type FormEvent } from "react";
+import { useImperativeHandle, useRef, useState, type FormEvent, type Ref } from "react";
 import { api, type ChatAction, type ChatTurn, needsLlmKey } from "@/lib/api";
 import { errorMessage } from "@/lib/use-load";
 
@@ -76,7 +76,21 @@ async function execute(portfolioId: string, action: ChatAction): Promise<string>
   }
 }
 
-export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string; onChanged?: () => void }) {
+// Lo que expone el chat al asistente: hacer una pregunta desde afuera (por
+// ejemplo, una sugerencia de la pestaña Resumen).
+export interface ChatHandle {
+  ask: (question: string) => void;
+}
+
+export function PortfolioChat({
+  portfolioId,
+  onChanged,
+  ref,
+}: {
+  portfolioId: string;
+  onChanged?: () => void;
+  ref?: Ref<ChatHandle>;
+}) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
   const [pending, setPending] = useState(false);
@@ -87,6 +101,8 @@ export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string;
   function update(index: number, patch: Partial<Message>) {
     setMessages((list) => list.map((m, i) => (i === index ? { ...m, ...patch } : m)));
   }
+
+  useImperativeHandle(ref, () => ({ ask: (q: string) => void ask(q) }));
 
   async function ask(text: string) {
     const q = text.trim();
@@ -145,21 +161,22 @@ export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string;
   }
 
   return (
-    <section aria-labelledby="chat-title" className="mt-6 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="chat-title" className="font-semibold">
-          Preguntale a tu cartera
-        </h2>
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-neutral-500">
+          Responde con sus datos y puede crear alertas, registrar ventas, transferencias, compras, cobros y fotos. Antes
+          de hacer cualquier cambio le pide confirmación. No da consejos de inversión.
+        </p>
         {messages.length > 0 && (
-          <button type="button" onClick={() => setMessages([])} className="text-xs text-neutral-500 hover:underline">
+          <button
+            type="button"
+            onClick={() => setMessages([])}
+            className="shrink-0 whitespace-nowrap text-xs font-medium text-neutral-500 hover:underline"
+          >
             Nueva conversación
           </button>
         )}
       </div>
-      <p className="mt-0.5 text-xs text-neutral-500">
-        Responde con tus datos y puede crear alertas, registrar ventas, transferencias, compras, cobros y fotos. Antes de
-        hacer cualquier cambio te pide que confirmes. No da consejos de inversión.
-      </p>
 
       {messages.length === 0 ? (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -233,7 +250,7 @@ export function PortfolioChat({ portfolioId, onChanged }: { portfolioId: string;
           Enviar
         </button>
       </form>
-    </section>
+    </div>
   );
 }
 

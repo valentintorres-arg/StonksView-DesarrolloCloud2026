@@ -15,7 +15,9 @@ import { errorMessage, useLoad } from "@/lib/use-load";
 const UNAVAILABLE = "Insight no disponible por ahora.";
 const KEY_NEEDED = "Para generar insights, cargá tu clave de IA (Groq o Gemini).";
 
-export function InsightCard({ portfolioId }: { portfolioId: string }) {
+// Pestaña "Resumen" del asistente (ai-assistant.tsx). `onAsk` abre el chat
+// con una pregunta sugerida.
+export function InsightPanel({ portfolioId, onAsk }: { portfolioId: string; onAsk?: (question: string) => void }) {
   const [latest, setLatest, reload] = useLoad<Insight | null>(() => api.latestInsight(portfolioId), [portfolioId]);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,11 +36,9 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
   }
 
   return (
-    <section aria-labelledby="insight-title" aria-busy={pending} className="mt-6 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+    <div aria-busy={pending}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="insight-title" className="font-semibold">
-          Insight
-        </h2>
+        <p className="text-sm text-neutral-500">Un resumen de su portfolio, escrito por la IA a partir de sus métricas.</p>
         <button
           type="button"
           onClick={() => void generate()}
@@ -83,7 +83,7 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-neutral-500">Generado por IA a partir de tus datos. No es un consejo de inversión.</p>
+        <p className="text-xs text-neutral-500">Generado por IA a partir de sus datos. No es un consejo de inversión.</p>
         {latest.state === "ready" && latest.data && (
           <button
             type="button"
@@ -100,9 +100,32 @@ export function InsightCard({ portfolioId }: { portfolioId: string }) {
         // La key fuerza a recargar el historial cuando se genera uno nuevo.
         <InsightHistory key={latest.data?.id ?? "none"} portfolioId={portfolioId} />
       )}
-    </section>
+      {onAsk && latest.state === "ready" && latest.data?.state === "ok" && (
+        <div className="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+          <p className="text-xs font-medium text-neutral-500">Seguir con una pregunta</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {FOLLOW_UPS.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => onAsk(q)}
+                className="rounded-full bg-neutral-100 px-3 py-1.5 text-left text-xs font-medium hover:bg-neutral-200 dark:bg-neutral-900 dark:hover:bg-neutral-800"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
+
+const FOLLOW_UPS = [
+  "¿Por qué tengo tanta concentración?",
+  "¿Cuál es mi posición con más ganancia?",
+  "¿Cuánto tengo en cada sede?",
+];
 
 // Historial de insights (tarea 5.9, issue #90): los guardados en
 // ai_insights, del más nuevo al más viejo. Cada uno se abre para leerlo.

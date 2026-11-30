@@ -11,8 +11,7 @@ import { assetClassLabel, CURRENCY_OPTIONS, dateTime, money, percent, signedMone
 import { ErrorBox, Status } from "@/components/feedback";
 import { useAuth } from "@/lib/auth";
 import { CompositionDonut, TopMovers } from "@/components/composition";
-import { InsightCard } from "@/components/insight-card";
-import { PortfolioChat } from "@/components/portfolio-chat";
+import { AiAssistant } from "@/components/ai-assistant";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
@@ -153,8 +152,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         </Notice>
       )}
 
-      <InsightCard portfolioId={portfolio.id} />
-      <PortfolioChat portfolioId={portfolio.id} />
+      <AiAssistant portfolioId={portfolio.id} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <CompositionDonut
@@ -245,7 +243,7 @@ function StatTile({ label, value, detail, href }: { label: string; value: string
   const body = (
     <>
       <p className="text-sm font-medium text-neutral-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums sm:text-[2rem]">{value}</p>
+      <p className="mt-2 whitespace-nowrap text-[clamp(1.5rem,7vw,2rem)] font-bold tracking-tight tabular-nums">{value}</p>
       <p className="mt-2 text-xs text-neutral-500">{detail}</p>
     </>
   );

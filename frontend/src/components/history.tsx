@@ -243,45 +243,47 @@ function RealizedGains({
         </Item>
       </dl>
 
-      <table className="mt-4 w-full text-left text-sm">
-        <thead className="text-neutral-500">
-          <tr>
-            <th className="py-1.5">Activo</th>
-            <th className="py-1.5 text-right">Ventas</th>
-            <th className="hidden py-1.5 text-right sm:table-cell">Cantidad</th>
-            <th className="py-1.5 text-right">Ingresos</th>
-            <th className="hidden py-1.5 text-right sm:table-cell">Costo</th>
-            <th className="py-1.5 text-right">Ganancia</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {summary.assets.map((a) => (
-            <tr
-              key={`${a.assetClass}:${a.symbol}`}
-              tabIndex={0}
-              onClick={() => onPick(summary.year, `${a.assetClass ?? ""}:${a.symbol}`)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onPick(summary.year, `${a.assetClass ?? ""}:${a.symbol}`);
-                }
-              }}
-              title={`Ver las ventas de ${a.symbol} en ${summary.year}`}
-              className="cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900"
-            >
-              <td className="py-2">
-                <span className="font-medium">{a.symbol}</span>{" "}
-                {a.assetClass && <span className="text-xs text-neutral-500">{assetClassLabel(a.assetClass)}</span>}
-              </td>
-              <td className="py-2 text-right tabular-nums">{a.sales}</td>
-              <td className="hidden py-2 text-right tabular-nums sm:table-cell">{quantity(a.quantity)}</td>
-              <td className="py-2 text-right tabular-nums">{money(a.proceeds, currency)}</td>
-              <td className="hidden py-2 text-right tabular-nums sm:table-cell">{money(a.costBasis, currency)}</td>
-              <td className={`py-2 text-right tabular-nums ${tone(a.realizedGain)}`}>{signedMoney(a.realizedGain, currency)}</td>
+      <div className="-mx-5 mt-4 overflow-x-auto px-5">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <thead className="text-neutral-500">
+            <tr>
+              <th className="py-1.5">Activo</th>
+              <th className="py-1.5 text-right">Ventas</th>
+              <th className="hidden py-1.5 text-right sm:table-cell">Cantidad</th>
+              <th className="py-1.5 text-right">Ingresos</th>
+              <th className="hidden py-1.5 text-right sm:table-cell">Costo</th>
+              <th className="py-1.5 text-right">Ganancia</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {summary.assets.map((a) => (
+              <tr
+                key={`${a.assetClass}:${a.symbol}`}
+                tabIndex={0}
+                onClick={() => onPick(summary.year, `${a.assetClass ?? ""}:${a.symbol}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onPick(summary.year, `${a.assetClass ?? ""}:${a.symbol}`);
+                  }
+                }}
+                title={`Ver las ventas de ${a.symbol} en ${summary.year}`}
+                className="cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900"
+              >
+                <td className="py-2">
+                  <span className="font-medium">{a.symbol}</span>{" "}
+                  {a.assetClass && <span className="text-xs text-neutral-500">{assetClassLabel(a.assetClass)}</span>}
+                </td>
+                <td className="py-2 text-right tabular-nums">{a.sales}</td>
+                <td className="hidden py-2 text-right tabular-nums sm:table-cell">{quantity(a.quantity)}</td>
+                <td className="py-2 text-right tabular-nums">{money(a.proceeds, currency)}</td>
+                <td className="hidden py-2 text-right tabular-nums sm:table-cell">{money(a.costBasis, currency)}</td>
+                <td className={`py-2 text-right tabular-nums ${tone(a.realizedGain)}`}>{signedMoney(a.realizedGain, currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="mt-3 text-xs text-neutral-500">
         Montos en {currency} según el método de costo de cada venta. Es una ayuda para la declaración, no un cálculo impositivo.
       </p>
