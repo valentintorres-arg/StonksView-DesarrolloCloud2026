@@ -191,6 +191,18 @@ export interface SaleResult {
   }>;
 }
 
+// Foto del patrimonio (tarea 5.3): valor, costo y composición en un momento.
+export interface Snapshot {
+  id: string;
+  portfolioId: string;
+  label: string | null;
+  totalValue: string;
+  totalCostBasis: string;
+  byAssetClass: Array<{ assetClass: string; value: string }>;
+  holdings: Array<{ symbol: string; assetClass: string; quantity: string; value: string | null }>;
+  createdAt: string;
+}
+
 // Insight con IA (tarea 4.2). `text` es null cuando no está disponible.
 export interface Insight {
   id: string | null;
@@ -330,6 +342,13 @@ export const api = {
     request<TransferResult>("/transfers", { method: "POST", body: JSON.stringify(transfer) }),
   createSale: (sale: SaleRequest) => request<SaleResult>("/sales", { method: "POST", body: JSON.stringify(sale) }),
   dashboard: (portfolioId: string) => request<Dashboard>(`/portfolios/${encodeURIComponent(portfolioId)}/metrics`),
+  listSnapshots: (portfolioId: string) =>
+    request<Snapshot[]>(`/portfolios/${encodeURIComponent(portfolioId)}/snapshots`),
+  createSnapshot: (portfolioId: string, label?: string) =>
+    request<Snapshot>(`/portfolios/${encodeURIComponent(portfolioId)}/snapshots`, {
+      method: "POST",
+      body: JSON.stringify(label ? { label } : {}),
+    }),
   latestInsight: (portfolioId: string) =>
     request<Insight | null>(`/portfolios/${encodeURIComponent(portfolioId)}/insights/latest`),
   generateInsight: (portfolioId: string) =>

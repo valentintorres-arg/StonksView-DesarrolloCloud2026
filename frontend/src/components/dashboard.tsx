@@ -10,6 +10,7 @@ import { api, type Dashboard as DashboardData, type Portfolio } from "@/lib/api"
 import { assetClassLabel, dateTime, money, percent, signedMoney, sourceTypeLabel } from "@/lib/format";
 import { ErrorBox, Status } from "@/components/feedback";
 import { InsightCard } from "@/components/insight-card";
+import { NetWorthChart } from "@/components/net-worth-chart";
 import { errorMessage, useLoad } from "@/lib/use-load";
 
 export function Dashboard() {
@@ -98,6 +99,8 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
           detail={`${percent(gain.percent, true)} sobre un costo de ${money(gain.costBasis, currency)}`}
         />
       </div>
+
+      <NetWorthChart portfolioId={portfolio.id} currency={currency} />
 
       {metrics.unpricedHoldings.length > 0 && (
         <Notice icon="ⓘ" title={`${metrics.unpricedHoldings.length} tenencias sin precio`}>
