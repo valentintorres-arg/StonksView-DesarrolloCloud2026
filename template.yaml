@@ -549,6 +549,44 @@ Resources:
       LogGroupName: !Sub /aws/lambda/${DailySnapshotsFunction}
       RetentionInDays: 14
 
+  # Resumen semanal por Web Push (tarea 5.19, issue #100): lunes a las 9:00
+  # de Argentina (12:00 UTC), con la variación de la semana según las fotos.
+  WeeklySummaryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: weekly-summary.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+          VAPID_PUBLIC_KEY: !Ref VapidPublicKey
+          VAPID_PRIVATE_KEY: !Ref VapidPrivateKey
+          VAPID_SUBJECT: !Ref VapidSubject
+      Events:
+        WeeklySummarySchedule:
+          Type: Schedule
+          Properties:
+            Schedule: cron(0 12 ? * MON *)
+            Enabled: true
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/handlers/weekly-summary.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: es2022
+        Minify: true
+        Sourcemap: true
+        UseNpmCi: true
+
+  WeeklySummaryFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${WeeklySummaryFunction}
+      RetentionInDays: 14
+
   # ---------- Observabilidad (tarea 2.4) ----------
 
   # Alarma: 3 o más respuestas 5xx de la API en 5 minutos. Sin tráfico no
