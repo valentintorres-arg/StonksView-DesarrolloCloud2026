@@ -138,6 +138,10 @@ export interface Dashboard {
   };
   prices: Array<{ symbol: string; assetClass: string; price: string; source: string; fetchedAt: string }>;
   pricesAsOf: string | null;
+  // Dólar MEP con el que se pasan precios entre ARS y USD (tarea 5.13).
+  fx: { rate: string; source: string; fetchedAt: string } | null;
+  // Patrimonio total en la otra moneda del par ARS/USD.
+  alternate: { currency: string; totalValue: string } | null;
 }
 
 // Transferencia interna entre sedes propias (POST /transfers, tarea 1.8).

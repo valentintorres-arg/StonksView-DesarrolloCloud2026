@@ -64,7 +64,7 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
   if (dashboard.state === "loading") return <Status>Calculando métricas…</Status>;
   if (dashboard.state === "error") return <ErrorBox message={dashboard.message} onRetry={reload} />;
 
-  const { portfolio, metrics, pricesAsOf } = dashboard.data;
+  const { portfolio, metrics, pricesAsOf, fx, alternate } = dashboard.data;
   const currency = portfolio.baseCurrency;
   if (metrics.valuedLots === 0 && metrics.unpricedHoldings.length === 0) return <EmptyPortfolio name={portfolio.name} />;
   const gain = metrics.unrealizedGain;
@@ -97,7 +97,15 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
       </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <StatTile label="Patrimonio total" value={money(metrics.totalValue, currency)} detail={`${metrics.valuedLots} lotes valuados`} />
+        <StatTile
+          label="Patrimonio total"
+          value={money(metrics.totalValue, currency)}
+          detail={
+            alternate && fx
+              ? `≈ ${money(alternate.totalValue, alternate.currency)} · dólar MEP ${money(fx.rate, "ARS")} · ${metrics.valuedLots} lotes valuados`
+              : `${metrics.valuedLots} lotes valuados`
+          }
+        />
         <StatTile
           label="Ganancia no realizada"
           value={`${gainSign} ${signedMoney(gain.value, currency)}`.trim()}

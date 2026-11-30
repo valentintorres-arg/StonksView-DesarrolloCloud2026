@@ -11,6 +11,7 @@
 // como "sin precio", igual que si no hubiera precio.
 
 import { z } from "zod";
+import { convert, FX_ASSET, isFxRow, latestFx, otherCurrency, type FxRate } from "./fx";
 import type { Asset } from "./prices";
 import { computePortfolioMetrics, type HoldingLot, type PortfolioMetrics } from "./metrics";
 import type { PortfolioStore, StoreResult } from "./portfolios";
@@ -45,6 +46,10 @@ export interface DashboardResult {
   prices: PriceUsed[];
   // Fecha del precio más viejo usado: hasta cuándo es válido el cálculo.
   pricesAsOf: string | null;
+  // Dólar MEP usado para pasar precios entre ARS y USD (tarea 5.13).
+  fx: FxRate | null;
+  // El patrimonio total en la otra moneda del par ARS/USD, si hay cambio.
+  alternate: { currency: string; totalValue: string } | null;
 }
 
 const querySchema = z.object({
@@ -79,13 +84,19 @@ export async function getDashboard(
     const holdings = await store.listHoldings(portfolioId, false);
     if (holdings.error) return mapRpcError(holdings.error, MESSAGES, onError);
 
-    const symbols = [...new Set(holdings.data.map((h) => h.symbol))];
+    // Con moneda base ARS o USD también se pide el dólar MEP para convertir.
+    const wantsFx = otherCurrency(currency) !== null && holdings.data.length > 0;
+    const symbols = [...new Set([...holdings.data.map((h) => h.symbol), ...(wantsFx ? [FX_ASSET.symbol] : [])])];
     const cached = symbols.length ? await prices.pricesFor(symbols) : { data: [], error: null };
     if (cached.error) return mapRpcError(cached.error, MESSAGES, onError);
 
-    const assets = holdings.data.map((h) => ({ symbol: h.symbol, assetClass: h.asset_class }));
+    const assets = [
+      ...holdings.data.map((h) => ({ symbol: h.symbol, assetClass: h.asset_class })),
+      ...(wantsFx ? [FX_ASSET] : []),
+    ];
     const rows = refresh && assets.length ? await refresh(assets, cached.data) : cached.data;
-    const latest = latestPrices(rows, currency);
+    const fx = wantsFx ? latestFx(rows) : null;
+    const latest = latestPrices(rows, currency, fx);
 
     const lots: HoldingLot[] = holdings.data.map((h) => ({
       id: h.id,
@@ -119,11 +130,14 @@ export async function getDashboard(
           price: p.price,
           source: p.source,
           fetchedAt: p.fetched_at,
+          ...(p.original ? { convertedFrom: p.original } : {}),
         })),
         pricesAsOf: used.reduce<string | null>(
           (oldest, p) => (oldest === null || Date.parse(p.fetched_at) < Date.parse(oldest) ? p.fetched_at : oldest),
           null,
         ),
+        fx,
+        alternate: alternateTotal(metrics.totalValue, currency, fx),
       },
     };
   } catch (error) {
@@ -136,14 +150,32 @@ function priceKey(symbol: string, assetClass: string): string {
   return `${assetClass}:${symbol.toUpperCase()}`;
 }
 
+type ConvertedRow = PriceRow & { original?: { price: string; currency: string } };
+
 // El precio más reciente de cada activo entre las fuentes, en la moneda base.
-function latestPrices(rows: PriceRow[], currency: string): Map<string, PriceRow> {
-  const latest = new Map<string, PriceRow>();
-  for (const row of rows) {
-    if (row.currency.toUpperCase() !== currency.toUpperCase()) continue;
+// Un precio en ARS o USD se convierte con el dólar MEP si la base es la otra.
+function latestPrices(rows: PriceRow[], currency: string, fx: FxRate | null): Map<string, ConvertedRow> {
+  const latest = new Map<string, ConvertedRow>();
+  for (const source of rows) {
+    if (isFxRow(source)) continue;
+    let row: ConvertedRow = source;
+    if (source.currency.toUpperCase() !== currency.toUpperCase()) {
+      const price = convert(source.price, source.currency, currency, fx);
+      if (price === null) continue;
+      row = { ...source, price, currency: currency.toUpperCase(), original: { price: source.price, currency: source.currency } };
+    }
     const key = priceKey(row.symbol, row.asset_class);
     const current = latest.get(key);
-    if (!current || Date.parse(row.fetched_at) > Date.parse(current.fetched_at)) latest.set(key, row);
+    // Ante la misma fecha gana el precio en la moneda base (sin convertir).
+    const newer = !current || Date.parse(row.fetched_at) > Date.parse(current.fetched_at);
+    const sameTimeNative = current && Date.parse(row.fetched_at) === Date.parse(current.fetched_at) && current.original && !row.original;
+    if (newer || sameTimeNative) latest.set(key, row);
   }
   return latest;
+}
+
+function alternateTotal(total: string, currency: string, fx: FxRate | null) {
+  const other = otherCurrency(currency);
+  const value = other ? convert(total, currency, other, fx) : null;
+  return other && value !== null ? { currency: other, totalValue: value } : null;
 }
