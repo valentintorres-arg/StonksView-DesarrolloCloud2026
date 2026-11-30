@@ -92,9 +92,11 @@ export function AppearanceSettings() {
               return (
                 <label
                   key={p.id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-emerald-500 ${
+                  // La elegida se marca con un anillo en el color del texto (no
+                  // en el de la paleta, que cambia) y un check.
+                  className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-shadow has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neutral-500 ${
                     selected
-                      ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40"
+                      ? "border-transparent bg-neutral-50 ring-2 ring-neutral-900 dark:bg-neutral-900 dark:ring-neutral-100"
                       : "border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
                   }`}
                 >
@@ -108,13 +110,21 @@ export function AppearanceSettings() {
                   />
                   {/* Muestra: ganancia y pérdida de la paleta. */}
                   <span aria-hidden className="mt-0.5 flex shrink-0 -space-x-1.5">
-                    <span className="h-5 w-5 rounded-full ring-2 ring-surface" style={{ background: p.swatch[0] }} />
-                    <span className="h-5 w-5 rounded-full ring-2 ring-surface" style={{ background: p.swatch[1] }} />
+                    <span className="h-7 w-7 rounded-full ring-2 ring-surface" style={{ background: p.swatch[0] }} />
+                    <span className="h-7 w-7 rounded-full ring-2 ring-surface" style={{ background: p.swatch[1] }} />
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{p.label}</span>
                     <span className="block text-xs text-neutral-500">{p.description}</span>
                   </span>
+                  {selected && (
+                    <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold">
+                      <svg aria-hidden viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <path d="M4.5 10.5l3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      Elegida
+                    </span>
+                  )}
                 </label>
               );
             })}

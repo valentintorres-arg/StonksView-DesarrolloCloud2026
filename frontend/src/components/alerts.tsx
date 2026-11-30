@@ -94,18 +94,24 @@ function PushToggleButton() {
     }
   }
 
+  // Fragmento: el botón queda junto al título y el mensaje en su propia fila
+  // (basis-full), así en mobile el texto largo no empuja el botón abajo.
   return (
-    <div className="flex flex-col items-end gap-1">
+    <>
       <button
         type="button"
         onClick={() => void enablePush()}
         disabled={busy}
-        className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+        className="shrink-0 rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
       >
         {busy ? "Activando…" : "Activar notificaciones Push"}
       </button>
-      {status && <p className="text-xs text-neutral-500">{status}</p>}
-    </div>
+      {status && (
+        <p role="status" className="basis-full text-xs text-neutral-500 sm:text-right">
+          {status}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -37,9 +37,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // clase .dark y los atributos de paleta y letra antes de que React hidrate.
     <html lang="es" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + PREFERENCES_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${PREFERENCES_SCRIPT}` }} />
       </head>
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col overflow-x-clip">
         <SplashScreen />
         <RegisterServiceWorker />
         <AuthProvider>

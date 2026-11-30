@@ -198,7 +198,11 @@ jobs:
           NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
       - name: Publish to S3 and invalidate CloudFront
         run: |
-          aws s3 sync frontend/out "s3://${{ vars.S3_BUCKET }}" --delete
+          # Los chunks de builds anteriores (_next/static, con hash en el nombre)
+          # no se borran: una pestaña abierta antes del deploy los sigue pidiendo
+          # al navegar y, si faltan, Next muestra "This page couldn't load".
+          aws s3 sync frontend/out/_next/static "s3://${{ vars.S3_BUCKET }}/_next/static"
+          aws s3 sync frontend/out "s3://${{ vars.S3_BUCKET }}" --delete --exclude "_next/static/*"
           aws cloudfront create-invalidation --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/*"
 
       # Verificación post-deploy (tarea 1.9)

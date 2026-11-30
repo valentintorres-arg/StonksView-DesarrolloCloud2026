@@ -9,6 +9,9 @@ import {
   buildCurrentTargets,
   buildEqualTargets,
   computeRebalance,
+  convertCurrency,
+  parseUserDecimal,
+  requiredContribution,
   type RebalanceRow,
 } from "@/lib/rebalance";
 import { useLoad } from "@/lib/use-load";
@@ -98,13 +101,28 @@ function RebalanceLoader({ portfolioId }: { portfolioId: string }) {
 }
 
 function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload: () => void }) {
-  const { portfolio, metrics, pricesAsOf } = data;
+  const { portfolio, metrics, pricesAsOf, fx } = data;
   const currency = portfolio.baseCurrency;
+  // Multidivisa: el aporte se carga en ARS o USD y se convierte con el dólar MEP.
+  const fxRate = fx?.rate ?? null;
+  const otherCurrency = currency === "USD" ? "ARS" : currency === "ARS" ? "USD" : null;
+  const currencies = otherCurrency && fxRate ? [currency, otherCurrency] : [currency];
+  const [cashCurrency, setCashCurrency] = useState(currency);
+  // El mismo monto en la otra moneda, como referencia ("≈ $ 1.234.000").
+  const alt = (value: string) => {
+    if (!otherCurrency) return null;
+    const converted = convertCurrency(value, currency, otherCurrency, fxRate);
+    return converted === null ? null : money(converted, otherCurrency);
+  };
 
   const [targets, setTargets] = useState<Record<string, string>>(
     () => loadSavedTargets(portfolio.id) ?? buildCurrentTargets(metrics.byAssetClass),
   );
   const [extraCash, setExtraCash] = useState("");
+  const parsedCash = parseUserDecimal(extraCash);
+  // Aporte en la moneda base del portfolio (lo que usa el motor).
+  const extraCashBase =
+    parsedCash === null ? extraCash : (convertCurrency(parsedCash, cashCurrency, currency, fxRate) ?? extraCash);
 
   const result = useMemo(
     () =>
@@ -113,10 +131,18 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
         byAssetClass: metrics.byAssetClass,
         positions: metrics.positions,
         targets,
-        extraCash,
+        extraCash: extraCashBase,
       }),
-    [metrics.totalValue, metrics.byAssetClass, metrics.positions, targets, extraCash],
+    [metrics.totalValue, metrics.byAssetClass, metrics.positions, targets, extraCashBase],
   );
+  // Cuánto hay que aportar para llegar al objetivo sin vender nada.
+  const neededBase = useMemo(() => requiredContribution(metrics.byAssetClass, targets), [metrics.byAssetClass, targets]);
+
+  function applyNeededContribution() {
+    if (neededBase === null) return;
+    const inCashCurrency = convertCurrency(neededBase, currency, cashCurrency, fxRate) ?? neededBase;
+    setExtraCash(inCashCurrency.replace(".", ","));
+  }
 
   function updateTargets(next: Record<string, string>) {
     setTargets(next);
@@ -132,10 +158,17 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
   }
 
   function handleEqualSplit() {
-    const activeClasses =
-      metrics.byAssetClass.length > 0
-        ? metrics.byAssetClass.map((a) => a.assetClass)
-        : ["crypto", "stock", "etf", "cedear"];
+    // Todas las clases con algo cargado (con o sin precio) más las que ya
+    // tienen objetivo, así funciona aunque no haya aporte ni precios.
+    const loaded = [
+      ...metrics.byAssetClass.map((a) => a.assetClass),
+      ...metrics.unpricedHoldings.map((h) => h.assetClass),
+      ...Object.entries(targets)
+        .filter(([, v]) => (parseUserDecimal(v) ?? "0") !== "0")
+        .map(([k]) => k),
+    ];
+    const unique = [...new Set(loaded)];
+    const activeClasses = unique.length > 0 ? unique : ["crypto", "stock", "etf", "cedear"];
     updateTargets(buildEqualTargets(activeClasses));
   }
 
@@ -193,23 +226,44 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
 
         <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <label htmlFor="extra-cash" className="block text-xs text-neutral-500">
-            Aporte adicional (opcional, en {currency})
+            Aporte adicional (opcional)
           </label>
-          <input
-            id="extra-cash"
-            type="text"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={extraCash}
-            onChange={(e) => setExtraCash(e.target.value)}
-            className="mt-1.5 w-full rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-base font-medium tabular-nums dark:border-neutral-700"
-          />
-          <p className="mt-1 text-xs text-neutral-500">Capital nuevo que pensás sumar al rebalancear.</p>
+          <div className="mt-1.5 flex gap-2">
+            <input
+              id="extra-cash"
+              type="text"
+              inputMode="decimal"
+              placeholder="0,00"
+              value={extraCash}
+              onChange={(e) => setExtraCash(e.target.value)}
+              className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 text-base font-medium tabular-nums dark:border-neutral-700"
+            />
+            {currencies.length > 1 && (
+              <select
+                aria-label="Moneda del aporte"
+                value={cashCurrency}
+                onChange={(e) => setCashCurrency(e.target.value)}
+                className="rounded-md border border-neutral-300 bg-transparent px-2 py-1.5 text-sm dark:border-neutral-700"
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-neutral-500 tabular-nums">
+            {cashCurrency !== currency && parsedCash && parsedCash !== "0"
+              ? `≈ ${money(extraCashBase, currency)} al dólar MEP ${fxRate}`
+              : "Capital nuevo que pensás sumar al rebalancear."}
+          </p>
         </div>
 
         <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <p className="text-xs text-neutral-500">Total proyectado</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">{money(result.projectedTotal, currency)}</p>
+          {alt(result.projectedTotal) && <p className="text-xs text-neutral-500 tabular-nums">≈ {alt(result.projectedTotal)}</p>}
           <p
             role="status"
             className={`mt-1 text-xs font-medium tabular-nums ${
@@ -247,6 +301,23 @@ function RebalanceWorkspace({ data, onReload }: { data: DashboardData; onReload:
           </button>
         </div>
       </div>
+
+      {neededBase !== null && neededBase !== "0.00" && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+          <p className="tabular-nums">
+            Para llegar a este objetivo <strong>sin vender nada</strong> tenés que aportar{" "}
+            <strong>{money(neededBase, currency)}</strong>
+            {alt(neededBase) && <> (≈ {alt(neededBase)})</>}.
+          </p>
+          <button
+            type="button"
+            onClick={applyNeededContribution}
+            className="cursor-pointer rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-900/40"
+          >
+            Usar este aporte
+          </button>
+        </div>
+      )}
 
       {result.error && (
         <p
