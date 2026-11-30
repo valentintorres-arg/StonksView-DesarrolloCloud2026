@@ -149,7 +149,7 @@ function Chart({
           {money(String(max), currency)} máx. · {money(String(min), currency)} mín.
         </span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-auto w-full overflow-visible" role="img" aria-label="Gráfico de evolución del patrimonio">
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-auto w-full overflow-visible" role="group" aria-label="Gráfico de evolución del patrimonio: elegí un punto para ver su foto">
         {[0.25, 0.5, 0.75].map((f) => (
           <line
             key={f}
