@@ -380,6 +380,14 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 
 ---
 
+## 29/11/2026 — Vender desde la pantalla de tenencias (tarea 5.1, issue #82)
+- **Problema abordado:** `POST /sales` (FIFO/LIFO con ganancia realizada) existía y estaba probado, pero la app no tenía forma de usarlo: no se podía registrar una venta.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #82 con la pantalla de transferencias como patrón.
+- **Código / Arquitectura generada:** Ruta `/tenencias/vender/` y `components/sale.tsx`: se elige el activo (símbolo + clase), opcionalmente una sede, cantidad con botón "Todo", precio por unidad, método FIFO/LIFO y fecha; paso de confirmación con el ingreso estimado y, al vender, resumen con ingreso, costo base, ganancia realizada y lotes consumidos. `lib/sale-form.ts` valida sin React (cantidad mayor a 0 y no mayor a lo disponible en la sede elegida, lotes sin costo base, fecha no futura) con aritmética decimal sobre `BigInt`. `lib/api.ts` suma `createSale`. Cada lote en `/tenencias` tiene el link "Vender".
+- **Validación y Corrección Humana:** La venta es por activo y no por lote porque `sell_holding` elige los lotes según el método; desde un lote se preselecciona su activo y su sede. Como el backend exige `soldAt` con zona horaria, una fecha distinta de hoy se manda como mediodía local en ISO; hoy se omite y usa la hora del servidor. Apareció otra vez `TS2737` por un literal `0n` y se reemplazó por `BigInt(0)`. Se verificaron `pnpm typecheck`, `pnpm lint`, `pnpm build` y los helpers de suma y multiplicación decimal con casos de prueba.
+
+---
+
 ## 29/11/2026 — Vista de vencimientos de lockup y aviso Web Push (tarea 5.15, issue #96)
 - **Problema abordado:** Mostrar en la app los lotes próximos a liberarse usando la columna existente `lockup_expiry` de `holdings` y enviar una notificación Web Push unos días antes del vencimiento, sin modificar el esquema de la base de datos ni tocar recursos de AWS.
 - **Prompt / Herramienta utilizada:** Gemini, analizando `backend/src/core/alerts.ts`, `backend/src/handlers/check-alerts.ts`, `backend/src/handlers/alert-store.ts` y `frontend/src/components/holdings.tsx`.

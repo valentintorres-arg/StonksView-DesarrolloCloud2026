@@ -438,6 +438,13 @@ function LotRow({
           ) : (
             <span className="inline-flex items-center gap-3">
               <Link
+                href={`/tenencias/vender/?id=${encodeURIComponent(lot.id)}`}
+                className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                aria-label={`Vender ${symbol} desde ${lot.sourceName}`}
+              >
+                Vender
+              </Link>
+              <Link
                 href={`/tenencias/transferir/?id=${encodeURIComponent(lot.id)}`}
                 className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
                 aria-label={`Transferir el lote de ${symbol} en ${lot.sourceName} a otra sede`}
