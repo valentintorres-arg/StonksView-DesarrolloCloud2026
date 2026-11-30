@@ -13,6 +13,15 @@ import { PortfolioGate } from "@/components/portfolio-gate";
 import { api, type Holding, type LotValuation, type Portfolio, type Position } from "@/lib/api";
 import { ASSET_CLASS_OPTIONS, assetClassLabel, day, money, percent, quantity, signedMoney } from "@/lib/format";
 import { knownSources, sourceKey } from "@/lib/holding-form";
+import {
+  DEFAULT_SORT,
+  holdingsCsv,
+  matchesSearch,
+  nextSort,
+  sortPositions,
+  type Sort,
+  type SortKey,
+} from "@/lib/holdings-table";
 import { errorMessage, useLoad } from "@/lib/use-load";
 
 export function HoldingsScreen() {
@@ -69,6 +78,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
   const [source, setSource] = useState(() => sourceKey(params.get("sede") ?? ""));
   const [assetClass, setAssetClass] = useState(() => params.get("clase") ?? "");
   const openedAsset = params.get("activo");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   // Posiciones expandidas. Vive acá para que sobrevivan a la recarga después
   // de borrar un lote. Arranca abierta la del lote resaltado.
   const [open, setOpen] = useState<Set<string> | null>(null);
@@ -106,11 +117,24 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
 
   const sources = knownSources([...holdings.values()]);
   const matchesSource = (lot: LotValuation) => !source || sourceKey(lot.sourceName) === source;
-  const visible = positions.filter(
-    (p) => (!assetClass || p.assetClass === assetClass) && p.lots.some(matchesSource),
+  const visible = sortPositions(
+    positions.filter(
+      (p) => (!assetClass || p.assetClass === assetClass) && p.lots.some(matchesSource) && matchesSearch(p, search),
+    ),
+    sort,
   );
   const classesInUse = ASSET_CLASS_OPTIONS.filter((o) => positions.some((p) => p.assetClass === o.value));
-  const filtered = Boolean(source || assetClass);
+  const filtered = Boolean(source || assetClass || search.trim());
+
+  function exportCsv() {
+    const csv = holdingsCsv(visible, (p) => p.lots.filter(matchesSource), portfolio.baseCurrency, assetClassLabel);
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tenencias-${portfolio.name.replace(/[^\w-]+/g, "_")}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <>
@@ -123,6 +147,16 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
       <UpcomingLockups holdings={[...holdings.values()]} />
 
       <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
+        <label className="flex-1 sm:max-w-xs">
+          <span className="sr-only">Buscar por símbolo o sede</span>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar símbolo o sede"
+            className="w-full rounded-md border border-neutral-300 bg-transparent px-3 py-1.5 dark:border-neutral-700"
+          />
+        </label>
         <FilterSelect label="Sede" value={source} onChange={setSource}>
           <option value="">Todas las sedes</option>
           {sources.map((s) => (
@@ -145,12 +179,21 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
             onClick={() => {
               setSource("");
               setAssetClass("");
+              setSearch("");
             }}
             className="text-neutral-500 underline"
           >
             Limpiar filtros
           </button>
         )}
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={visible.length === 0}
+          className="ml-auto rounded-md border border-neutral-300 px-3 py-1.5 font-medium hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:hover:bg-neutral-900"
+        >
+          Exportar CSV
+        </button>
       </div>
 
       {visible.length === 0 ? (
@@ -161,6 +204,8 @@ function PortfolioHoldings({ portfolio }: { portfolio: Portfolio }) {
           holdings={holdings}
           currency={portfolio.baseCurrency}
           matchesSource={matchesSource}
+          sort={sort}
+          onSort={(key) => setSort((s) => nextSort(s, key))}
           highlighted={highlighted}
           expanded={expanded}
           onToggle={toggle}
@@ -209,6 +254,8 @@ function PositionsTable({
   holdings,
   currency,
   matchesSource,
+  sort,
+  onSort,
   highlighted,
   expanded,
   onToggle,
@@ -218,6 +265,8 @@ function PositionsTable({
   holdings: Map<string, Holding>;
   currency: string;
   matchesSource: (lot: LotValuation) => boolean;
+  sort: Sort;
+  onSort: (key: SortKey) => void;
   highlighted: string | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
@@ -230,12 +279,12 @@ function PositionsTable({
       <table className="w-full min-w-[40rem] text-sm">
         <thead className="border-b border-neutral-200 dark:border-neutral-800">
           <tr>
-            <th className={TH}>Activo</th>
-            <th className={TH_NUM}>Cantidad</th>
-            <th className={TH_NUM}>Valor</th>
-            <th className={TH_NUM}>Costo promedio</th>
-            <th className={TH_NUM}>Ganancia no realizada</th>
-            <th className={TH_NUM}>Sedes</th>
+            <SortHeader label="Activo" column="symbol" sort={sort} onSort={onSort} />
+            <SortHeader label="Cantidad" column="quantity" sort={sort} onSort={onSort} numeric />
+            <SortHeader label="Valor" column="value" sort={sort} onSort={onSort} numeric />
+            <SortHeader label="Costo promedio" column="averageCost" sort={sort} onSort={onSort} numeric />
+            <SortHeader label="Ganancia no realizada" column="unrealizedGain" sort={sort} onSort={onSort} numeric />
+            <SortHeader label="Sedes" column="sources" sort={sort} onSort={onSort} numeric />
           </tr>
         </thead>
         <tbody>
@@ -316,6 +365,37 @@ function PositionsTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+// Encabezado que ordena la tabla al hacer clic; aria-sort indica el orden.
+function SortHeader({
+  label,
+  column,
+  sort,
+  onSort,
+  numeric = false,
+}: {
+  label: string;
+  column: SortKey;
+  sort: Sort;
+  onSort: (key: SortKey) => void;
+  numeric?: boolean;
+}) {
+  const active = sort.key === column;
+  return (
+    <th className={numeric ? TH_NUM : TH} aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        className={`inline-flex items-center gap-1 hover:text-neutral-900 dark:hover:text-neutral-100 ${active ? "text-neutral-900 dark:text-neutral-100" : ""}`}
+      >
+        {label}
+        <span aria-hidden className={active ? "" : "opacity-0"}>
+          {active && sort.dir === "asc" ? "↑" : "↓"}
+        </span>
+      </button>
+    </th>
   );
 }
 
