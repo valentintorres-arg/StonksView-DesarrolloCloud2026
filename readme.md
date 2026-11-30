@@ -160,6 +160,18 @@ Cada merge a `main` corre el workflow `Deploy` (`.github/workflows/deploy.yml`):
     "Resource": "arn:aws:events:us-east-2:<cuenta>:rule/stonksview-*"
   }
   ```
+- Permisos de AWS Budgets en la misma policy, para el presupuesto mensual (issue #120). Solo se crea si está configurado `ALARM_EMAIL`; el monto sale del parámetro `MonthlyBudgetUsd` (5 USD por defecto). Agregar a `Statement`, reemplazando `<cuenta>`:
+
+  ```json
+  {
+    "Sid": "BudgetsMonthly",
+    "Effect": "Allow",
+    "Action": ["budgets:ViewBudget", "budgets:ModifyBudget", "budgets:ListTagsForResource", "budgets:TagResource"],
+    "Resource": "arn:aws:budgets::<cuenta>:budget/stonksview-*"
+  }
+  ```
+
+  Las alarmas nuevas de latencia (p95 > 3 s) y de throttling de Lambda usan los mismos permisos de CloudWatch que la alarma de errores 5xx.
 
 **2. En GitHub** (variables del repo):
 

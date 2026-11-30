@@ -41,6 +41,13 @@ Parameters:
     Description: >-
       Email que recibe la alarma de errores de la API (opcional). Vacío: la alarma se ve en
       la consola de CloudWatch pero no notifica.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 5
+    MinValue: 1
+    Description: >-
+      Presupuesto mensual de AWS en USD (issue #120). Avisa por email (AlarmEmail) al 80 % del
+      gasto real y si el pronóstico del mes supera el 100 %. Sin AlarmEmail no se crea.
   VapidPublicKey:
     Type: String
     Default: ""
@@ -539,6 +546,78 @@ Resources:
       TreatMissingData: notBreaching
       AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
       OKActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+  # ---------- Latencia y costo (issue #120) ----------
+
+  # Alarma: el p95 de la latencia de la API supera 3 s en 2 de 3 períodos de
+  # 5 minutos. Un arranque en frío aislado no alcanza para dispararla.
+  ApiLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-api-latency-p95
+      AlarmDescription: El p95 de la latencia de la API superó 3 segundos. Revisar el widget de latencia del dashboard y la duración de las Lambdas.
+      Namespace: AWS/ApiGateway
+      MetricName: Latency
+      Dimensions:
+        - Name: ApiId
+          Value: !Ref HttpApi
+      ExtendedStatistic: p95
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      Threshold: 3000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+      OKActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+  # Alarma: alguna Lambda de la cuenta fue limitada (throttling) en 5 minutos:
+  # se llegó al límite de concurrencia y hubo pedidos rechazados.
+  LambdaThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-lambda-throttles
+      AlarmDescription: Hubo invocaciones de Lambda limitadas (throttling). Revisar la concurrencia de la cuenta.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: !If [HasAlarmEmail, [!Ref AlarmTopic], !Ref AWS::NoValue]
+
+  # Presupuesto mensual: email al 80 % del gasto real y si el pronóstico del
+  # mes pasa el 100 %. Requiere permisos de AWS Budgets en el rol de deploy.
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlarmEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AWS::StackName}-mensual
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlarmEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlarmEmail
 
   AlarmTopic:
     Type: AWS::SNS::Topic
