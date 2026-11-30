@@ -12,6 +12,7 @@ import { ErrorBox, Status } from "@/components/feedback";
 import { CompositionDonut, TopMovers } from "@/components/composition";
 import { InsightCard } from "@/components/insight-card";
 import { NetWorthChart } from "@/components/net-worth-chart";
+import { EmptyState, GettingStarted } from "@/components/onboarding";
 import { errorMessage, useLoad } from "@/lib/use-load";
 
 export function Dashboard() {
@@ -113,6 +114,8 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
         />
       </div>
 
+      <GettingStarted portfolioId={portfolio.id} hasHoldings={metrics.positions.length > 0} />
+
       <NetWorthChart portfolioId={portfolio.id} currency={currency} />
 
       {metrics.unpricedHoldings.length > 0 && (
@@ -175,19 +178,20 @@ function PortfolioMetrics({ portfolioId }: { portfolioId: string }) {
 // Estado vacío (P2 de la spec): todavía no hay ninguna tenencia cargada.
 function EmptyPortfolio({ name }: { name: string }) {
   return (
-    <section className="mx-auto mt-8 max-w-md text-center">
+    <>
       <h1 className="text-2xl font-bold">{name}</h1>
-      <p className="mt-3 text-sm text-neutral-500">
-        Todavía no cargaste tenencias. Sumá lo que tenés en cada exchange, wallet, broker o banco y acá vas a ver tu
-        patrimonio consolidado.
-      </p>
-      <Link
-        href="/tenencias/nueva/"
-        className="mt-6 inline-block rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+      <EmptyState
+        title="Todavía no cargaste tenencias"
+        actions={[
+          { href: "/tenencias/nueva/", label: "Cargar a mano", primary: true },
+          { href: "/tenencias/importar/", label: "Importar un CSV" },
+          { href: "/mercado/", label: "Explorar el mercado" },
+        ]}
       >
-        Cargar mi primera tenencia
-      </Link>
-    </section>
+        Sumá lo que tenés en cada exchange, wallet, broker o banco y acá vas a ver tu patrimonio consolidado, su
+        evolución y alertas de concentración.
+      </EmptyState>
+    </>
   );
 }
 

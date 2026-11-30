@@ -350,7 +350,12 @@ function PortfolioAlerts({ portfolio }: { portfolio: Portfolio }) {
       {data.state === "loading" && <Status>Cargando alertas…</Status>}
       {data.state === "error" && <ErrorBox message={data.message} onRetry={reload} />}
       {data.state === "ready" && data.data.length === 0 && (
-        <p className="text-sm text-neutral-500">Todavía no creaste ninguna alerta de precio.</p>
+        <div className="rounded-lg border border-dashed border-neutral-300 px-6 py-8 text-center text-sm dark:border-neutral-700">
+          <p className="font-semibold">Todavía no creaste ninguna alerta</p>
+          <p className="mt-1 text-neutral-500">
+            Elegí un activo y un precio arriba: cuando se cumpla te llega una notificación (activá las notificaciones Push).
+          </p>
+        </div>
       )}
       {data.state === "ready" && data.data.length > 0 && (
         <AlertLists
