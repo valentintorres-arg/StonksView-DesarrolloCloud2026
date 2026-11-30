@@ -537,3 +537,51 @@ Este archivo documenta el razonamiento técnico detrás de cada fragmento de có
 - **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #120 sobre la observabilidad existente (tarea 2.4).
 - **Código / Arquitectura generada:** En `template.yaml`: `ApiLatencyAlarm` (p95 de la latencia de la API mayor a 3 s en 2 de 3 períodos de 5 minutos), `LambdaThrottlesAlarm` (cualquier invocación limitada en la cuenta) y `MonthlyBudget` (AWS Budgets, con email al 80 % del gasto real y si el pronóstico supera el 100 %), con el parámetro `MonthlyBudgetUsd` (5 USD por defecto). Todo notifica por el mismo tema SNS / email (`AlarmEmail`) que la alarma de 5xx; el presupuesto solo se crea si hay email. El readme documenta los permisos de Budgets que hay que sumar a la policy de deploy.
 - **Validación y Corrección Humana:** Se pidió 2 de 3 períodos para la latencia para que un arranque en frío aislado no dispare la alarma. Se eligió AWS Budgets en lugar de una alarma de facturación de CloudWatch porque esa métrica solo existe en us-east-1 y el stack está en us-east-2. Se validó la sintaxis YAML; el deploy real queda para Fermín, que tiene que sumar los permisos de Budgets a la policy antes de mergear.
+
+---
+
+## 30/11/2026 — PWA instalable (tarea 5.32, issue #113)
+- **Problema abordado:** La app no se podía instalar en el celular o la computadora, y sin conexión mostraba el error del navegador.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #113 sobre el service worker que ya existía para Web Push.
+- **Código / Arquitectura generada:** `app/manifest.ts` genera `manifest.webmanifest` en el export estático (nombre, colores, `display: standalone`, ícono). `public/icon.svg` es el ícono (las tres barras de la marca). El service worker suma un fallback: sin conexión, las navegaciones muestran `offline.html`; los datos de la API nunca se cachean. `components/pwa.tsx` registra el service worker en todas las pantallas (antes solo al activar las notificaciones) y muestra "Instalar app" en el header cuando el navegador lo ofrece.
+- **Validación y Corrección Humana:** Se decidió no cachear respuestas de la API porque son datos financieros en vivo: mostrar un patrimonio viejo como si fuera actual sería peor que avisar que no hay conexión. El registro del service worker solo corre en producción para no interferir con el servidor de desarrollo. Se verificaron `pnpm typecheck`, `pnpm lint` y que el build genere el manifest; la instalación real se prueba sobre CloudFront después del deploy.
+
+---
+
+## 30/11/2026 — Notas y etiquetas por lote (tarea 5.28, issue #109)
+- **Problema abordado:** Las notas de los lotes se guardaban pero no se veían en Tenencias, y no había forma de agrupar lotes por objetivo (retiro, largo plazo, trading).
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #109 sin migraciones.
+- **Código / Arquitectura generada:** Las etiquetas son #hashtags dentro de las notas del lote (`lib/tags.ts`: extracción sin mayúsculas ni acentos, notas sin los hashtags y conteo por uso). En `holdings.tsx` cada lote muestra su nota y sus etiquetas como chips; arriba de la tabla aparecen todas las etiquetas del portfolio con su cantidad, y elegir una filtra la tabla (`?etiqueta=`, clickeable también desde cada lote). Los campos de notas al crear y editar explican cómo usar las etiquetas.
+- **Validación y Corrección Humana:** Se eligió hashtags en las notas en lugar de una columna `tags` porque no requiere migración ni cambios en la API y las notas ya se editan; si más adelante hace falta, la columna se puede llenar a partir de las notas. Se corrieron 6 casos con Node (extracción, acentos y mayúsculas, `#` sueltos, notas sin etiquetas y conteo), `pnpm typecheck` y `pnpm lint`, y en el navegador se cargó una nota con dos etiquetas en un lote de prueba y se filtró por una de ellas.
+
+---
+
+## 30/11/2026 — Comparación contra un índice (tarea 5.27, issue #108)
+- **Problema abordado:** La app mostraba cuánto ganaba la cartera, pero no si le iba mejor o peor que simplemente comprar el mercado.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #108 con las fotos del patrimonio (#84) y el historial de precios (#93).
+- **Código / Arquitectura generada:** `lib/index-comparison.ts` (puro) calcula el rendimiento de la cartera entre la primera y la última foto, descontando los aportes (lo que subió el costo base en el medio), y el del índice en las mismas fechas, con las dos series normalizadas a 100. `components/index-comparison.tsx` lo muestra bajo el gráfico de evolución con selector SPY (S&P 500) / Bitcoin, los dos rendimientos, la diferencia en puntos porcentuales y un gráfico de las dos curvas; el nombre del índice lleva a su gráfico de precio.
+- **Validación y Corrección Humana:** Sin descontar los aportes, comprar más habría contado como rendimiento; se aproxima con la variación del costo base, que es lo que la app conoce. Se corrieron 6 casos con Node (rendimiento simple, con aportes, precio del índice entre fechas, una sola foto, base 100 y precio anterior al primer punto), `pnpm typecheck` y `pnpm lint`, y se vio en el navegador en modo demo; el gráfico se achicó y se mantuvo el grosor de las líneas al estirarlo.
+
+---
+
+## 30/11/2026 — Exportar y borrar mi cuenta (tarea 5.36, issue #117)
+- **Problema abordado:** No había forma de llevarse los datos ni de borrar la cuenta: un usuario que quería irse dependía de que alguien del equipo lo hiciera a mano en Supabase.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #117.
+- **Código / Arquitectura generada:** `/cuenta/` (desde el email del header y el dashboard) con "Descargar mis datos", que arma en el navegador un JSON con todos los portfolios y sus lotes, operaciones, fotos, alertas e insights, y "Borrar mi cuenta", que pide escribir BORRAR. El borrado es `DELETE /me` en la Lambda de portfolios (`core/account.ts`): borra cada portfolio con `delete_portfolio` como el usuario, sus suscripciones de Web Push y, al final, el usuario de Supabase Auth con la service_role, que esa Lambda ya tenía.
+- **Validación y Corrección Humana:** El usuario de Auth se borra último: si algo falla antes, la cuenta sigue existiendo y se puede reintentar, en lugar de quedar un usuario sin datos a medias. La API también exige `{ "confirm": "BORRAR" }`, no solo la pantalla. Se sumaron 5 tests (orden del borrado, sin confirmación, falla a mitad de camino, sin service_role y token inválido) y pasan los 289 del backend, `pnpm typecheck` y `pnpm lint`; en el navegador se vio la pantalla, sin ejecutar el borrado sobre la cuenta de prueba.
+
+---
+
+## 30/11/2026 — Tests end to end en el CI (tarea 5.34, issue #115)
+- **Problema abordado:** El CI probaba el backend con tests unitarios y de integración, pero nada verificaba que las pantallas funcionaran de punta a punta en un navegador.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #115.
+- **Código / Arquitectura generada:** Playwright en el frontend (`playwright.config.ts`, `e2e/demo.spec.ts`, script `pnpm test:e2e`) con 8 tests que corren en escritorio y en celular (Pixel 7): login (demo, recuperar contraseña y estado), dashboard de la demo, bloqueo de escrituras, tenencias (búsqueda y posición), historial con ganancias, detalle de activo con su gráfico, salir de la demo y la página de estado. Se sirve el build estático con `serve`. `ci.yml` suma el job "E2E (Playwright, modo demo)" y guarda las trazas si falla.
+- **Validación y Corrección Humana:** Se apoyó en el modo demo (#102) para que los tests no necesiten la API, Supabase ni secretos: son reproducibles, gratis y no ensucian datos reales; el CI pasa valores de mentira de Supabase porque la demo no lo usa. En la primera corrida dos selectores encontraban más de un elemento (modo estricto de Playwright) y se hicieron exactos; después pasaron los 16 casos (8 tests × 2 dispositivos) en 7,7 s, además de `pnpm typecheck` y `pnpm lint`.
+
+---
+
+## 30/11/2026 — Prueba de estrés (tarea 5.26, issue #107)
+- **Problema abordado:** La app mostraba el patrimonio actual, pero no cuánto se perdería (o ganaría) si el mercado se movía fuerte.
+- **Prompt / Herramienta utilizada:** Claude Code, pidiéndole la issue #107 sin tocar el backend.
+- **Código / Arquitectura generada:** `lib/stress-test.ts` (puro) aplica variaciones en % por clase de activo y por activo (la del activo pisa la de su clase) sobre las posiciones valuadas del dashboard, y devuelve el patrimonio antes y después, la diferencia, la ganancia no realizada antes y después y el detalle por activo; trae escenarios rápidos (cripto −30 %, acciones −20 %, todo −10 %, BTC −50 %, cripto +50 %). `/simulacion/` (link "Simular" en el dashboard) tiene los escenarios, campos por clase y por activo y el resultado; cada activo lleva a su gráfico.
+- **Validación y Corrección Humana:** Es una simulación de solo lectura en el navegador: no llama a ninguna ruta que escriba. Las tenencias sin precio quedan afuera y se avisa. En la primera corrida de los 8 casos con Node falló uno porque el valor esperado estaba mal calculado a mano (el código era correcto; la variación −27,21 % lo confirmaba) y se corrigió el caso. Se verificaron `pnpm typecheck`, `pnpm lint` y el escenario cripto −30 % en el navegador con datos reales.

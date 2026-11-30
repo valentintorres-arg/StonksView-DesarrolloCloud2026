@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { RegisterServiceWorker } from "@/components/pwa";
 import { AuthProvider } from "@/lib/auth";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -17,6 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "StonksView",
   description: "Consolidación patrimonial multi-sede con insights de IA",
+  // PWA (issue #113): ícono de la app y del navegador.
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  appleWebApp: { capable: true, title: "StonksView", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
@@ -35,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <RegisterServiceWorker />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
